@@ -2,6 +2,7 @@
 # Prints "<repository> <package name> <tag>" for every app in apps.txt, where <tag> is the newest of the app's recent
 # releases that carries every Linux package. Release workflows attach the packages some time after a release is
 # published, so the latest release is routinely incomplete; until it is complete the previous one stays published.
+# Fails when an app has no complete release at all, so that it cannot silently drop out of the repositories.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -29,6 +30,7 @@ while read -r repo package _ <&3 || [[ -n "$repo" ]]; do
   if [[ -n "$found" ]]; then
     echo "$repo $package $found"
   else
-    echo "::warning::Skipping $package: none of the last $RECENT releases of $repo has every Linux package" >&2
+    echo "::error::None of the last $RECENT releases of $repo has every Linux package for $package" >&2
+    exit 1
   fi
 done 3<"$ROOT/apps.txt"

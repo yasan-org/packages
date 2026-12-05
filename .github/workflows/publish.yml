@@ -23,8 +23,8 @@ defaults:
 env:
   BASE_URL: https://packages.yasan.glass
   R2_BUCKET: packages
-  RCLONE_VERSION: 1.76.0
-  RCLONE_SHA256: 9db7ee9b725bce7cdd195b9183449a4c6fb93cad3e6578e70b87c0bc7f6062e9
+  PINNED_RCLONE_VERSION: 1.76.0
+  PINNED_RCLONE_SHA256: 9db7ee9b725bce7cdd195b9183449a4c6fb93cad3e6578e70b87c0bc7f6062e9
   GH_TOKEN: ${{ github.token }}
 
 jobs:
@@ -58,9 +58,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y apt-utils createrepo-c flatpak gnupg ostree rpm
           # Ubuntu's rclone is too old for R2: every upload fails once with "NotImplemented" before a retry passes.
-          curl -fsSLO "https://github.com/rclone/rclone/releases/download/v$RCLONE_VERSION/rclone-v$RCLONE_VERSION-linux-amd64.deb"
-          sha256sum --check <<<"$RCLONE_SHA256  rclone-v$RCLONE_VERSION-linux-amd64.deb"
-          sudo dpkg --install "rclone-v$RCLONE_VERSION-linux-amd64.deb"
+          curl -fsSLO "https://github.com/rclone/rclone/releases/download/v$PINNED_RCLONE_VERSION/rclone-v$PINNED_RCLONE_VERSION-linux-amd64.deb"
+          sha256sum --check <<<"$PINNED_RCLONE_SHA256  rclone-v$PINNED_RCLONE_VERSION-linux-amd64.deb"
+          sudo dpkg --install "rclone-v$PINNED_RCLONE_VERSION-linux-amd64.deb"
 
       - name: Import signing key
         if: steps.check.outputs.changed == 'true'
@@ -90,7 +90,9 @@ jobs:
           RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           RCLONE_CONFIG_R2_NO_CHECK_BUCKET: "true"
+        # One attempt only: a retry that passes would hide whatever made the first attempt fail.
         run: |
+          export RCLONE_RETRIES=1
           rclone copy public "r2:$R2_BUCKET" --checksum \
             --exclude "/apt/dists/**" \
             --exclude "/rpm/repodata/**" \
@@ -98,3 +100,14 @@ jobs:
             --exclude "/versions.txt"
           rclone sync public "r2:$R2_BUCKET" --checksum --exclude "/versions.txt"
           rclone copyto public/versions.txt "r2:$R2_BUCKET/versions.txt"
+
+      # What the domain serves must be what was just built.
+      - name: Check the published repositories
+        if: steps.check.outputs.changed == 'true'
+        run: |
+          for file in versions.txt key.asc apt/dists/stable/InRelease rpm/repodata/repomd.xml flatpak/repo/summary; do
+            if ! curl -fsS "$BASE_URL/$file" | cmp - "public/$file"; then
+              echo "::error::$BASE_URL/$file does not match the build"
+              exit 1
+            fi
+          done
