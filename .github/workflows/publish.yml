@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths-ignore: ["**.md"]
   schedule:
-    - cron: "23 * * * *"
+    - cron: "47 4 * * *"
   workflow_dispatch:
 
 concurrency:
@@ -40,7 +40,7 @@ jobs:
         if: github.event_name == 'schedule'
         run: gh workflow enable publish.yml --repo "$GITHUB_REPOSITORY"
 
-      # The hourly run only rebuilds when an app has a new release.
+      # The scheduled run only rebuilds when an app has a new release.
       - name: Check for new releases
         id: check
         run: |
