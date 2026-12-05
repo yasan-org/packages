@@ -1,0 +1,93 @@
+name: Publish
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+permissions:
+  actions: write
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  BASE_URL: https://packages.yasan.glass
+  R2_BUCKET: packages
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  publish:
+    name: Publish
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # GitHub disables scheduled workflows after 60 days without repository activity; enabling resets that.
+      - name: Keep the schedule alive
+        if: github.event_name == 'schedule'
+        run: gh workflow enable publish.yml --repo "$GITHUB_REPOSITORY"
+
+      # The hourly run only rebuilds when an app has a new release.
+      - name: Check for new releases
+        id: check
+        run: |
+          scripts/versions.sh | tee versions.txt
+          if [[ "$GITHUB_EVENT_NAME" == "schedule" ]] &&
+            curl -fsS "$BASE_URL/versions.txt" | cmp --silent - versions.txt; then
+            echo "changed=false" >>"$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >>"$GITHUB_OUTPUT"
+          fi
+
+      - name: Install tools
+        if: steps.check.outputs.changed == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y apt-utils createrepo-c flatpak gnupg ostree rclone rpm
+
+      - name: Import signing key
+        if: steps.check.outputs.changed == 'true'
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+        run: |
+          gpg --batch --import <<<"$GPG_PRIVATE_KEY"
+          fingerprint="$(gpg --batch --list-secret-keys --with-colons | awk -F: '$1 == "fpr" { print $10; exit }')"
+          echo "GPG_KEY_ID=$fingerprint" >>"$GITHUB_ENV"
+
+      - name: Build
+        if: steps.check.outputs.changed == 'true'
+        run: scripts/build.sh public
+
+      - name: Verify
+        if: steps.check.outputs.changed == 'true'
+        run: scripts/verify.sh public
+
+      # Packages go up before the indexes that point at them, then files that are no longer listed are removed.
+      # versions.txt goes last, so that a failed upload is retried by the next scheduled run.
+      - name: Upload
+        if: steps.check.outputs.changed == 'true'
+        env:
+          RCLONE_CONFIG_R2_TYPE: s3
+          RCLONE_CONFIG_R2_PROVIDER: Cloudflare
+          RCLONE_CONFIG_R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          RCLONE_CONFIG_R2_NO_CHECK_BUCKET: "true"
+        run: |
+          rclone copy public "r2:$R2_BUCKET" --checksum \
+            --exclude "/apt/dists/**" \
+            --exclude "/rpm/repodata/**" \
+            --exclude "/flatpak/repo/summary*" \
+            --exclude "/versions.txt"
+          rclone sync public "r2:$R2_BUCKET" --checksum --exclude "/versions.txt"
+          rclone copyto public/versions.txt "r2:$R2_BUCKET/versions.txt"
