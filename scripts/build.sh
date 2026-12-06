@@ -30,6 +30,13 @@ sign() {
   gpg --batch --yes --local-user "$KEY" --digest-algo SHA256 "$@"
 }
 
+# Notes a file of the output directory as belonging to a package, for its lock file.
+record() {
+  local package="$1" file="$2"
+  mkdir -p "$WORK/lock"
+  echo "${file#"$OUT/"}" >>"$WORK/lock/$package.files"
+}
+
 # --- Download -------------------------------------------------------------------------------------------------------
 
 "$ROOT/scripts/versions.sh" >"$OUT/versions.txt"
@@ -77,6 +84,7 @@ for deb in "${debs[@]}"; do
   pool="$APT/pool/main/${name:0:1}/$name"
   mkdir -p "$pool"
   mv "$deb" "$pool/${name}_${version}_${arch}.deb"
+  record "$name" "$pool/${name}_${version}_${arch}.deb"
 done
 
 (
@@ -112,12 +120,40 @@ EOF
 
 RPM="$OUT/rpm"
 mkdir -p "$RPM/packages"
+rpm --dbpath "$WORK/rpmdb" --import "$OUT/key.asc"
+
+# What a package holds, whether it is signed or not.
+rpm_content() {
+  rpm --query --package --nosignature --queryformat '%{SHA256HEADER} %{PAYLOADDIGEST}' "$1"
+}
+
+# A published file never changes: signing a package again gives the same package different bytes. So a package
+# that the site already serves, with a good signature, is taken from there instead of being signed again.
+unsigned=()
 for rpm in "${rpms[@]}"; do
+  name="$(rpm --query --package --nosignature --queryformat '%{NAME}' "$rpm")"
   nevra="$(rpm --query --package --nosignature --queryformat '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}' "$rpm")"
-  mv "$rpm" "$RPM/packages/$nevra.rpm"
+  content="$(rpm_content "$rpm")"
+  served="$WORK/served.rpm"
+  rm -f "$served"
+  if [[ "$content" =~ ^[0-9a-f]+\ [0-9a-f]+$ ]] &&
+    curl -fsSL --output "$served" "$BASE_URL/rpm/packages/$nevra.rpm" 2>/dev/null &&
+    [[ "$(rpm_content "$served")" == "$content" ]] &&
+    grep --quiet "signatures OK" <<<"$(rpm --dbpath "$WORK/rpmdb" --checksig "$served" 2>&1)"; then
+    echo "Keeping the published $nevra.rpm"
+    mv "$served" "$RPM/packages/$nevra.rpm"
+    rm "$rpm"
+  else
+    echo "Signing $nevra.rpm"
+    mv "$rpm" "$RPM/packages/$nevra.rpm"
+    unsigned+=("$RPM/packages/$nevra.rpm")
+  fi
+  record "$name" "$RPM/packages/$nevra.rpm"
 done
 
-rpmsign --define "_gpg_name $KEY" --define "_gpg_digest_algo sha256" --addsign "$RPM"/packages/*.rpm
+if [[ "${#unsigned[@]}" != 0 ]]; then
+  rpmsign --define "_gpg_name $KEY" --define "_gpg_digest_algo sha256" --addsign "${unsigned[@]}"
+fi
 createrepo_c "$RPM"
 sign --armor --detach-sign --output "$RPM/repodata/repomd.xml.asc" "$RPM/repodata/repomd.xml"
 
@@ -137,7 +173,14 @@ FLATPAK="$OUT/flatpak"
 mkdir -p "$FLATPAK"
 ostree init --mode=archive-z2 --repo="$FLATPAK/repo"
 for bundle in "${bundles[@]}"; do
+  before="$(ostree refs --repo="$FLATPAK/repo")"
   flatpak build-import-bundle --no-update-summary --gpg-sign="$KEY" "$FLATPAK/repo" "$bundle"
+  # The folder a bundle was downloaded to is named after its package.
+  package="$(basename "$(dirname "$bundle")")"
+  mkdir -p "$WORK/lock"
+  comm -13 <(sort <<<"$before") <(ostree refs --repo="$FLATPAK/repo" | sort) | while read -r ref; do
+    echo "$(ostree rev-parse --repo="$FLATPAK/repo" "$ref")  $ref" >>"$WORK/lock/$package.flatpak"
+  done
 done
 flatpak build-update-repo --title="$TITLE" --gpg-sign="$KEY" "$FLATPAK/repo"
 
@@ -176,6 +219,7 @@ for package in "${pacman_packages[@]}"; do
   arch="$(awk -F' = ' '$1 == "arch" { print $2 }' <<<"$info")"
   mkdir -p "$PACMAN/$arch"
   mv "$package" "$PACMAN/$arch/$name-$version-$arch.pkg.tar.zst"
+  record "$name" "$PACMAN/$arch/$name-$version-$arch.pkg.tar.zst"
   sign --detach-sign --output "$PACMAN/$arch/$name-$version-$arch.pkg.tar.zst.sig" \
     "$PACMAN/$arch/$name-$version-$arch.pkg.tar.zst"
 done
@@ -201,6 +245,31 @@ if [[ "${#pacman_packages[@]}" != 0 ]]; then
     sign --detach-sign --output "$PACMAN/$arch/$NAME.files.sig" "$PACMAN/$arch/$NAME.files"
   done
 fi
+
+# --- Lock files -----------------------------------------------------------------------------------------------------
+
+# One record for each app of exactly what this build serves. They are published with the repositories, and the
+# workflow keeps a copy of each in the lock folder of the git repository.
+mkdir -p "$OUT/lock"
+while read -r repo package tag <&3; do
+  if [[ ! -s "$WORK/lock/$package.files" ]]; then
+    echo "No published file was recorded for $package" >&2
+    exit 1
+  fi
+  {
+    echo "# $package $tag, as served by $BASE_URL"
+    echo "# A record written by the Publish workflow. No package manager reads this file."
+    echo "# Release: https://github.com/$repo/releases/tag/$tag"
+    echo "#"
+    echo "# SHA-256 and path on the site. Check a download with: sha256sum --check"
+    (cd "$OUT" && sort "$WORK/lock/$package.files" | xargs -d '\n' sha256sum)
+    if [[ -s "$WORK/lock/$package.flatpak" ]]; then
+      echo "#"
+      echo "# Flatpak commits"
+      sort -k2 "$WORK/lock/$package.flatpak" | sed 's/^/# /'
+    fi
+  } >"$OUT/lock/$package.lock"
+done 3<"$OUT/versions.txt"
 
 echo "Built in $OUT:"
 find "$OUT" -path "$FLATPAK/repo" -prune -o -type f -print | sort

@@ -142,8 +142,8 @@ jobs:
       - name: Check the published repositories
         run: |
           files=(versions.txt key.asc apt/dists/stable/InRelease rpm/repodata/repomd.xml flatpak/repo/summary)
-          for database in public/arch/*/yasan-glass.db; do
-            [[ -f "$database" ]] && files+=("${database#public/}")
+          for file in public/arch/*/yasan-glass.db public/lock/*.lock; do
+            [[ -f "$file" ]] && files+=("${file#public/}")
           done
           for file in "${files[@]}"; do
             if ! curl -fsS "$BASE_URL/$file" | cmp - "public/$file"; then
@@ -152,14 +152,12 @@ jobs:
             fi
           done
 
-  # Moves the out-of-date casks to the new versions. They are only committed once every check passes.
+  # Moves the out-of-date casks to the new versions and checks them. The commit job commits them.
   casks:
     name: Casks
     needs: releases
     if: needs.releases.outputs.casks != ''
     runs-on: macos-26
-    permissions:
-      contents: write
     env:
       TAP: yasan-org/packages
       CASKS: ${{ needs.releases.outputs.casks }}
@@ -193,23 +191,21 @@ jobs:
       - name: Check the casks
         run: scripts/check-casks.sh
 
-      - name: Commit
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add Casks
-          git commit --message "Update the Homebrew casks"
-          git pull --rebase origin main
-          git push origin HEAD:main
+      - name: Hand over the casks
+        uses: actions/upload-artifact@v7
+        with:
+          name: casks
+          path: Casks/*.rb
+          if-no-files-found: error
+          retention-days: 1
 
-  # Moves the out-of-date Scoop manifests to the new versions. They are only committed once they install and start.
+  # Moves the out-of-date Scoop manifests to the new versions and checks that they install and start.
+  # The commit job commits them.
   scoop:
     name: Scoop
     needs: releases
     if: needs.releases.outputs.scoop != ''
     runs-on: windows-latest
-    permissions:
-      contents: write
     env:
       UPDATES: ${{ needs.releases.outputs.scoop }}
     steps:
@@ -226,11 +222,75 @@ jobs:
         shell: pwsh
         run: scripts/check-scoop.ps1
 
+      - name: Hand over the manifests
+        uses: actions/upload-artifact@v7
+        with:
+          name: scoop
+          path: bucket/*.json
+          if-no-files-found: error
+          retention-days: 1
+
+  # The only job that writes to this repository. Each app gets one commit with everything that changed for it:
+  # its lock file, its cask and its Scoop manifest. An app is left for the next run if any job that worked on it
+  # failed, so that an update is never split across commits.
+  commit:
+    name: Commit
+    needs: [releases, repositories, casks, scoop]
+    if: always() && needs.releases.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      REPOSITORIES_RESULT: ${{ needs.repositories.result }}
+      CASKS_RESULT: ${{ needs.casks.result }}
+      SCOOP_RESULT: ${{ needs.scoop.result }}
+      CASKS: ${{ needs.releases.outputs.casks }}
+      SCOOP: ${{ needs.releases.outputs.scoop }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Fetch the casks
+        if: needs.casks.result == 'success'
+        uses: actions/download-artifact@v8
+        with:
+          name: casks
+          path: incoming/Casks
+
+      - name: Fetch the manifests
+        if: needs.scoop.result == 'success'
+        uses: actions/download-artifact@v8
+        with:
+          name: scoop
+          path: incoming/bucket
+
+      # The lock files come from the site, so the repository records what is served, not what a job meant to serve.
+      - name: Fetch the lock files
+        run: |
+          mkdir -p incoming/lock
+          curl -fsS "$BASE_URL/versions.txt" | tee incoming/versions.txt
+          while read -r _ package _; do
+            curl -fsS --output "incoming/lock/$package.lock" "$BASE_URL/lock/$package.lock"
+          done <incoming/versions.txt
+
       - name: Commit
         run: |
+          failed() { [[ "$1" == "failure" || "$1" == "cancelled" ]]; }
+          if failed "$REPOSITORIES_RESULT"; then
+            echo "::warning::The repositories were not published, so nothing is committed"
+            exit 0
+          fi
+          skip=()
+          if failed "$CASKS_RESULT"; then
+            for update in $CASKS; do skip+=("${update%%=*}"); done
+          fi
+          if failed "$SCOOP_RESULT"; then
+            for update in $SCOOP; do skip+=("${update%%=*}"); done
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add bucket
-          git commit --message "Update the Scoop manifests"
-          git pull --rebase origin main
-          git push origin HEAD:main
+          before="$(git rev-parse HEAD)"
+          SKIP="${skip[*]}" scripts/commit-updates.sh incoming
+          if [[ "$(git rev-parse HEAD)" != "$before" ]]; then
+            git push origin HEAD:main
+          fi

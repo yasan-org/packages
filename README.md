@@ -92,6 +92,10 @@ scoop bucket add yasan-glass https://github.com/yasan-org/packages
 scoop install yasan-glass/kepko-sample
 ```
 
+## Checksums
+
+The [lock](lock) folder lists the SHA-256 of every file served from <https://packages.yasan.glass>.
+
 ## Signing key
 
 Packages are signed with the key at <https://packages.yasan.glass/key.asc>:
