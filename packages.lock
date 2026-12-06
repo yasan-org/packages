@@ -48,38 +48,48 @@
       }
     },
     "toolkit-sample": {
-      "version": "1.7.24",
-      "release": "https://github.com/yasan-org/toolkit/releases/tag/1.7.24",
+      "version": "1.7.25",
+      "release": "https://github.com/yasan-org/toolkit/releases/tag/1.7.25",
       "apt": {
         "amd64": {
-          "file": "apt/pool/main/t/toolkit-sample/toolkit-sample_1.7.24_amd64.deb",
-          "sha256": "23f182a9f62376f279862e2875d1fc2029d81620cb157dd96b6caa7d7697a6bd"
+          "file": "apt/pool/main/t/toolkit-sample/toolkit-sample_1.7.25_amd64.deb",
+          "sha256": "0cb6e898f59c221173c0e164f041ebbb2cfb40ca18cab088c867d727642733d7"
         },
         "arm64": {
-          "file": "apt/pool/main/t/toolkit-sample/toolkit-sample_1.7.24_arm64.deb",
-          "sha256": "6cbeba1aedd5098c1f77967f86b6687b821ae51542ed513a82b7784ae98f85a9"
+          "file": "apt/pool/main/t/toolkit-sample/toolkit-sample_1.7.25_arm64.deb",
+          "sha256": "65f0dec12f3957c5a371d1d6b509264d25c43be1426bd929a5df2d36873def2b"
         }
       },
       "flatpak": {
         "aarch64": {
           "ref": "app/glass.yasan.toolkit.sample/aarch64/master",
-          "commit": "5a56e84cb13ecc4fc4fefc28ab924bbe91f3c55f1a0d370f07c6c9decbb25ee7"
+          "commit": "0d1b37cbc76239089f105ef79519c35d03351b281f88bb8862fe04ba7934fc2b"
         },
         "x86_64": {
           "ref": "app/glass.yasan.toolkit.sample/x86_64/master",
-          "commit": "b66327eee4b29413cbe881663edd51d5eb90a2bbd430492fd048d5e0fd7fbc78"
+          "commit": "1fd0a7d1db5f7bdc4b8b3abba0881872b91fa81047b74e5cb90c0b687a42a2fb"
+        }
+      },
+      "pacman": {
+        "aarch64": {
+          "file": "arch/aarch64/toolkit-sample-1.7.25-1-aarch64.pkg.tar.zst",
+          "sha256": "f61a9ea19311e3112f4dd8ee5898a6c73968e769f4ef8489325ca4a28e3ace67"
+        },
+        "x86_64": {
+          "file": "arch/x86_64/toolkit-sample-1.7.25-1-x86_64.pkg.tar.zst",
+          "sha256": "36d0b9e356db46c7180a3abcccdd4640fa54d6248264511eb641d6665af3e4e9"
         }
       },
       "rpm": {
         "aarch64": {
-          "file": "rpm/packages/toolkit-sample-1.7.24-1.aarch64.rpm",
-          "sha256": "37e4ee93aa81524b7d1579f3e5f468a02426024d384b7eadb75fe341684f856d",
-          "unsigned_sha256": "bb34442f2966d2657465c9d1ad63ef2d2b9487a192cb40141a4896b0a9bbe878"
+          "file": "rpm/packages/toolkit-sample-1.7.25-1.aarch64.rpm",
+          "sha256": "664eb598d2f49a42586bb9840ec98c5241ad6cef9d1c7db5b7dae06c63aa1369",
+          "unsigned_sha256": "2ff645d1dde538b76a80ab9d391a7c6b4ffd5e4662d6b81552c236bba6f00386"
         },
         "x86_64": {
-          "file": "rpm/packages/toolkit-sample-1.7.24-1.x86_64.rpm",
-          "sha256": "0e67dd52568badeb760a56c1f66f233da1acfc1fcad3eba6085aaa69f7c881a4",
-          "unsigned_sha256": "2fe7066ad1f39ad0c8bc8e0c698edb07f989963da6461215026389a33edf3d74"
+          "file": "rpm/packages/toolkit-sample-1.7.25-1.x86_64.rpm",
+          "sha256": "d74cadb9cd0ec86d466299c157dc0638e8e8fc0020f108d80f5ab6216c7a7139",
+          "unsigned_sha256": "41cc8c579a96ee26f5cdebcd9259469cf9bc9e8dd227b273c3b19a865e471eca"
         }
       }
     },
