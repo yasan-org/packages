@@ -136,7 +136,7 @@ jobs:
         run: |
           for file in "$(brew --repository "$TAP")"/Casks/*.rb; do
             cask="$(basename "$file" .rb)"
-            brew install --cask "$cask"
+            brew install --cask "$TAP/$cask"
             if [[ "$RUNNER_OS" == "Linux" ]]; then
               test -x "$(brew --prefix)/bin/$cask"
             fi

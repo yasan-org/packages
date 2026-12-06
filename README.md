@@ -63,7 +63,7 @@ brew tap yasan-org/packages https://github.com/yasan-org/packages
 ```
 
 ```sh
-brew install --cask kepko-sample
+brew install --cask yasan-org/packages/kepko-sample
 ```
 
 ## Signing key
