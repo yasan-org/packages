@@ -1,0 +1,96 @@
+name: Lint
+
+# No path filter: the checks take seconds, and a filter is how a change slips through unchecked.
+# The weekly run is for the linters themselves, whose rules apply to code that did not change.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: lint-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  PINNED_ACTIONLINT_VERSION: 1.7.12
+  PINNED_ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+  PINNED_ZIZMOR_VERSION: 1.33.1
+  PINNED_PSSCRIPTANALYZER_VERSION: 1.25.0
+
+jobs:
+  shellcheck:
+    name: ShellCheck
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the shell scripts
+        run: shellcheck scripts/*.sh
+
+  # Also runs ShellCheck on the scripts inside the workflows.
+  actionlint:
+    name: actionlint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install actionlint
+        run: |
+          archive="actionlint_${PINNED_ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -fsSLO "https://github.com/rhysd/actionlint/releases/download/v$PINNED_ACTIONLINT_VERSION/$archive"
+          sha256sum --check <<<"$PINNED_ACTIONLINT_SHA256  $archive"
+          tar -xzf "$archive" actionlint
+
+      - name: Check the workflows
+        run: ./actionlint -color
+
+  zizmor:
+    name: zizmor
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install zizmor
+        run: pipx install "zizmor==$PINNED_ZIZMOR_VERSION"
+
+      # The token lets it look the pinned actions up, to check that each commit is the version its comment names.
+      - name: Check the security of the workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: zizmor --color always .
+
+  psscriptanalyzer:
+    name: PSScriptAnalyzer
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install PSScriptAnalyzer
+        shell: pwsh
+        run: Install-Module PSScriptAnalyzer -RequiredVersion $env:PINNED_PSSCRIPTANALYZER_VERSION -Force
+
+      - name: Check the PowerShell scripts
+        shell: pwsh
+        run: Invoke-ScriptAnalyzer -Path scripts -Recurse -EnableExit

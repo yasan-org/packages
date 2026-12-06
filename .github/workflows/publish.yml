@@ -3,7 +3,7 @@ name: Publish
 on:
   push:
     branches: [main]
-    paths-ignore: ["**.md", "Casks/**", "scripts/check-casks.sh", ".github/workflows/homebrew.yml", "bucket/**", "scripts/check-scoop.ps1", ".github/workflows/scoop.yml"]
+    paths-ignore: ["**.md", "Casks/**", "scripts/check-casks.sh", ".github/workflows/homebrew.yml", "bucket/**", "scripts/check-scoop.ps1", ".github/workflows/scoop.yml", ".github/workflows/lint.yml"]
   schedule:
     - cron: "47 4 * * *"
   workflow_dispatch:
@@ -40,7 +40,9 @@ jobs:
       scoop: ${{ steps.check.outputs.scoop }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # GitHub disables scheduled workflows after 60 days without repository activity; enabling resets that.
       - name: Keep the schedule alive
@@ -91,7 +93,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install tools
         run: |
@@ -164,7 +168,7 @@ jobs:
     steps:
       # Checkout comes first and keeps no credentials: Homebrew sets up its own, and git rejects two sets.
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -192,7 +196,7 @@ jobs:
         run: scripts/check-casks.sh
 
       - name: Hand over the casks
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: casks
           path: Casks/*.rb
@@ -210,7 +214,9 @@ jobs:
       UPDATES: ${{ needs.releases.outputs.scoop }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Update the manifests
         run: |
@@ -223,7 +229,7 @@ jobs:
         run: scripts/check-scoop.ps1
 
       - name: Hand over the manifests
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: scoop
           path: bucket/*.json
@@ -247,19 +253,20 @@ jobs:
       CASKS: ${{ needs.releases.outputs.casks }}
       SCOOP: ${{ needs.releases.outputs.scoop }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v7
+      # This job pushes with the token that the checkout stores, and it uploads no artifact that could carry it.
+      - name: Checkout # zizmor: ignore[artipacked]
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Fetch the casks
         if: needs.casks.result == 'success'
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: casks
           path: incoming/Casks
 
       - name: Fetch the manifests
         if: needs.scoop.result == 'success'
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: scoop
           path: incoming/bucket
