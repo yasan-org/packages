@@ -82,6 +82,42 @@
           "unsigned_sha256": "2fe7066ad1f39ad0c8bc8e0c698edb07f989963da6461215026389a33edf3d74"
         }
       }
+    },
+    "orbit-compose-multiplatform-catalog": {
+      "version": "0.40.5",
+      "release": "https://github.com/yasan-org/orbit-compose-multiplatform/releases/tag/0.40.5",
+      "apt": {
+        "amd64": {
+          "file": "apt/pool/main/o/orbit-compose-multiplatform-catalog/orbit-compose-multiplatform-catalog_0.40.5_amd64.deb",
+          "sha256": "d54adea791dc7f0b2cc8a43b6444375e902b21d2cf6468e31d9f1553ab53f9e9"
+        },
+        "arm64": {
+          "file": "apt/pool/main/o/orbit-compose-multiplatform-catalog/orbit-compose-multiplatform-catalog_0.40.5_arm64.deb",
+          "sha256": "77c9fd7c425f0eb4b2b36dfd0c2168fbfee920432f1a684895b26d52df351d5c"
+        }
+      },
+      "flatpak": {
+        "aarch64": {
+          "ref": "app/glass.yasan.orbit.catalog/aarch64/master",
+          "commit": "2684cdd9b0a534de1a093a1f4ca9bbf3182f460969fe4779f425f493c1ba9ecd"
+        },
+        "x86_64": {
+          "ref": "app/glass.yasan.orbit.catalog/x86_64/master",
+          "commit": "562bb238194e3e031896ca080cd413cc4821af06578cae86d36a4fadbfb2867e"
+        }
+      },
+      "rpm": {
+        "aarch64": {
+          "file": "rpm/packages/orbit-compose-multiplatform-catalog-0.40.5-1.aarch64.rpm",
+          "sha256": "033c7b2d95d103b326be4bf1da6c1f96cdec98860d2a624d89ca1a732f48a923",
+          "unsigned_sha256": "79e5d89fad96bbe99c6bd67684e7573353236eadbacbe9354b95a4b74df8251c"
+        },
+        "x86_64": {
+          "file": "rpm/packages/orbit-compose-multiplatform-catalog-0.40.5-1.x86_64.rpm",
+          "sha256": "fcce2d87afa28db065a9912e21ed950a521b3cb245b78885847f00da6fc61fc0",
+          "unsigned_sha256": "a7dd99fdb457be87d0a2cf5b90b857720e528b6c5f27e3018a36d09b4566229a"
+        }
+      }
     }
   }
 }
