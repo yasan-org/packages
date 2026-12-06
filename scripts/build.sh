@@ -122,9 +122,26 @@ RPM="$OUT/rpm"
 mkdir -p "$RPM/packages"
 rpm --dbpath "$WORK/rpmdb" --import "$OUT/key.asc"
 
-# What a package holds, whether it is signed or not.
+# What a package holds, whether it is signed or not: the digests of its header and payload.
 rpm_content() {
-  rpm --query --package --nosignature --queryformat '%{SHA256HEADER} %{PAYLOADDIGEST}' "$1"
+  rpm --query --package --nosignature --queryformat '%{SHA256HEADER} %{PAYLOADDIGEST} %{SIGMD5}' "$1"
+}
+
+# Says why the package the site serves under this name cannot be kept, or nothing if it can.
+rpm_published() {
+  local nevra="$1" content="$2" served="$3" check
+  if [[ ! "$content" =~ [0-9a-f]{32} ]]; then
+    echo "the new package has no digest to compare ($content)"
+  elif ! curl -fsSL --output "$served" "$BASE_URL/rpm/packages/$nevra.rpm" 2>/dev/null; then
+    echo "it is not published yet"
+  elif [[ "$(rpm_content "$served")" != "$content" ]]; then
+    echo "the published package holds something else ($(rpm_content "$served") instead of $content)"
+  else
+    check="$(rpm --dbpath "$WORK/rpmdb" --checksig "$served" 2>&1 || true)"
+    if ! grep --quiet "signatures OK" <<<"$check"; then
+      echo "the published package has no good signature ($check)"
+    fi
+  fi
 }
 
 # A published file never changes: signing a package again gives the same package different bytes. So a package
@@ -133,18 +150,15 @@ unsigned=()
 for rpm in "${rpms[@]}"; do
   name="$(rpm --query --package --nosignature --queryformat '%{NAME}' "$rpm")"
   nevra="$(rpm --query --package --nosignature --queryformat '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}' "$rpm")"
-  content="$(rpm_content "$rpm")"
   served="$WORK/served.rpm"
   rm -f "$served"
-  if [[ "$content" =~ ^[0-9a-f]+\ [0-9a-f]+$ ]] &&
-    curl -fsSL --output "$served" "$BASE_URL/rpm/packages/$nevra.rpm" 2>/dev/null &&
-    [[ "$(rpm_content "$served")" == "$content" ]] &&
-    grep --quiet "signatures OK" <<<"$(rpm --dbpath "$WORK/rpmdb" --checksig "$served" 2>&1)"; then
+  reason="$(rpm_published "$nevra" "$(rpm_content "$rpm")" "$served")"
+  if [[ -z "$reason" ]]; then
     echo "Keeping the published $nevra.rpm"
     mv "$served" "$RPM/packages/$nevra.rpm"
     rm "$rpm"
   else
-    echo "Signing $nevra.rpm"
+    echo "Signing $nevra.rpm: $reason"
     mv "$rpm" "$RPM/packages/$nevra.rpm"
     unsigned+=("$RPM/packages/$nevra.rpm")
   fi
