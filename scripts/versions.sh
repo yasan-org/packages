@@ -34,3 +34,5 @@ while read -r repo package _ <&3 || [[ -n "$repo" ]]; do
     exit 1
   fi
 done 3<"$ROOT/apps.txt"
+
+echo $unquoted
