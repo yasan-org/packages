@@ -1,0 +1,76 @@
+name: Homebrew
+
+on:
+  push:
+    branches: [main]
+    paths: ["Casks/**", "scripts/check-casks.sh", ".github/workflows/homebrew.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: homebrew
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  TAP: yasan-org/packages
+  GH_TOKEN: ${{ github.token }}
+
+# Checks the casks when they change. The Publish workflow keeps them up to date.
+jobs:
+  check:
+    name: Check
+    runs-on: macos-26
+    steps:
+      # Checkout comes first and keeps no credentials: Homebrew sets up its own, and git rejects two sets.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Homebrew
+        uses: Homebrew/actions/setup-homebrew@1f8e202ffddf94def7f42f6fa3a482e821489f9c # 2026.07.10.1
+        with:
+          token: ${{ github.token }}
+
+      - name: Tap this repository
+        run: |
+          taps="$(brew --repository)/Library/Taps/${TAP%/*}"
+          mkdir -p "$taps"
+          ln -s "$GITHUB_WORKSPACE" "$taps/homebrew-${TAP#*/}"
+          brew trust "$TAP"
+
+      - name: Check the casks
+        run: scripts/check-casks.sh
+
+  # Installs every cask the way a user does, from the repository address.
+  install:
+    name: Install (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-26, ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Set up Homebrew
+        uses: Homebrew/actions/setup-homebrew@1f8e202ffddf94def7f42f6fa3a482e821489f9c # 2026.07.10.1
+        with:
+          token: ${{ github.token }}
+
+      - name: Add the tap
+        run: brew tap "$TAP" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+
+      - name: Install the casks
+        run: |
+          for file in "$(brew --repository "$TAP")"/Casks/*.rb; do
+            cask="$(basename "$file" .rb)"
+            brew install --cask "$TAP/$cask"
+            if [[ "$RUNNER_OS" == "Linux" ]]; then
+              test -x "$(brew --prefix)/bin/$cask"
+            fi
+          done
