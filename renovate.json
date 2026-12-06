@@ -1,0 +1,67 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigests"
+  ],
+  "labels": [
+    "dependencies"
+  ],
+  "assignees": [
+    "yasanglass"
+  ],
+  "timezone": "Europe/Prague",
+  "dependencyDashboardApproval": true,
+  "osvVulnerabilityAlerts": true,
+  "vulnerabilityAlerts": {
+    "description": "Security fixes need no approval: their pull request is opened at once",
+    "dependencyDashboardApproval": false,
+    "schedule": [],
+    "addLabels": [
+      "security"
+    ]
+  },
+  "ignorePaths": [
+    "Casks/**",
+    "bucket/**",
+    "packages.lock",
+    "apps.txt"
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Track the tools the workflows install: a version variable under a renovate comment, and the SHA-256 of its download when the next line holds one",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/[^/]+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: versioning=(?<versioning>\\S+))?(?: registryUrl=(?<registryUrl>\\S+))?\\n\\s+\\w+_VERSION: (?<currentValue>\\S+)(?:\\n\\s+\\w+_SHA256: (?<currentDigest>[0-9a-f]{64}))?"
+      ]
+    },
+    {
+      "customType": "regex",
+      "description": "Track the Homebrew actions by tag and commit: their versions have four parts, which the github-actions manager cuts to three",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/[^/]+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "uses: Homebrew/actions/[\\w-]+@(?<currentDigest>[0-9a-f]{40}) # (?<currentValue>\\S+)"
+      ],
+      "depNameTemplate": "Homebrew/actions",
+      "datasourceTemplate": "github-tags",
+      "versioningTemplate": "loose"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "The Homebrew actions are tracked by the custom manager above",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchPackageNames": [
+        "Homebrew/actions"
+      ],
+      "enabled": false
+    }
+  ]
+}
