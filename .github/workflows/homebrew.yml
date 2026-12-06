@@ -33,13 +33,16 @@ jobs:
       actions: write
       contents: write
     steps:
+      # Checkout comes first and keeps no credentials: Homebrew sets up its own, and git rejects two sets.
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
       - name: Set up Homebrew
         uses: Homebrew/actions/setup-homebrew@1f8e202ffddf94def7f42f6fa3a482e821489f9c # 2026.07.10.1
         with:
           token: ${{ github.token }}
-
-      - name: Checkout
-        uses: actions/checkout@v7
 
       # GitHub disables scheduled workflows after 60 days without repository activity; enabling resets that.
       - name: Keep the schedule alive
@@ -89,13 +92,16 @@ jobs:
     if: github.event_name != 'schedule'
     runs-on: macos-26
     steps:
+      # Checkout comes first and keeps no credentials: Homebrew sets up its own, and git rejects two sets.
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
       - name: Set up Homebrew
         uses: Homebrew/actions/setup-homebrew@1f8e202ffddf94def7f42f6fa3a482e821489f9c # 2026.07.10.1
         with:
           token: ${{ github.token }}
-
-      - name: Checkout
-        uses: actions/checkout@v7
 
       - name: Tap this repository
         run: |
