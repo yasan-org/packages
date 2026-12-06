@@ -1,0 +1,10 @@
+# One app per line: <GitHub repository> <package name>
+#
+# The latest release of the repository must carry these assets, for both
+# x86_64 and arm64:
+#   <package name>-linux-<arch>-<tag>.deb
+#   <package name>-linux-<arch>-<tag>.rpm
+#   <package name>-linux-<arch>-<tag>.flatpak
+yasan-org/kepko kepko-sample
+yasan-org/toolkit toolkit-sample
+yasan-org/orbit-compose-multiplatform orbit-compose-multiplatform-catalog
