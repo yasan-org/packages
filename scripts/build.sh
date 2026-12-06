@@ -30,11 +30,13 @@ sign() {
   gpg --batch --yes --local-user "$KEY" --digest-algo SHA256 "$@"
 }
 
-# Notes a file of the output directory as belonging to a package, for its lock file.
+# Notes a file of the output directory for the lock file: record <package> <manager> <architecture> <file>.
+# A fifth argument is the SHA-256 the file had before it was signed.
 record() {
-  local package="$1" file="$2"
-  mkdir -p "$WORK/lock"
-  echo "${file#"$OUT/"}" >>"$WORK/lock/$package.files"
+  jq --null-input --compact-output \
+    --arg package "$1" --arg manager "$2" --arg arch "$3" --arg file "${4#"$OUT/"}" --arg unsigned "${5:-}" \
+    '{ package: $package, manager: $manager, arch: $arch, file: $file }
+      + (if $unsigned == "" then {} else { unsigned_sha256: $unsigned } end)' >>"$WORK/lock.jsonl"
 }
 
 # --- Download -------------------------------------------------------------------------------------------------------
@@ -84,7 +86,7 @@ for deb in "${debs[@]}"; do
   pool="$APT/pool/main/${name:0:1}/$name"
   mkdir -p "$pool"
   mv "$deb" "$pool/${name}_${version}_${arch}.deb"
-  record "$name" "$pool/${name}_${version}_${arch}.deb"
+  record "$name" apt "$arch" "$pool/${name}_${version}_${arch}.deb"
 done
 
 (
@@ -122,20 +124,25 @@ RPM="$OUT/rpm"
 mkdir -p "$RPM/packages"
 rpm --dbpath "$WORK/rpmdb" --import "$OUT/key.asc"
 
-# What a package holds, whether it is signed or not: the digests of its header and payload.
-rpm_content() {
-  rpm --query --package --nosignature --queryformat '%{SHA256HEADER} %{PAYLOADDIGEST} %{SIGMD5}' "$1"
-}
+# The lock file that the site serves now. It says which release file each published package was signed from.
+published_lock="$WORK/published.lock"
+if ! curl -fsSL --output "$published_lock" "$BASE_URL/packages.lock" 2>/dev/null || ! jq empty "$published_lock" 2>/dev/null; then
+  echo '{}' >"$published_lock"
+fi
 
 # Says why the package the site serves under this name cannot be kept, or nothing if it can.
 rpm_published() {
-  local nevra="$1" content="$2" served="$3" check
-  if [[ ! "$content" =~ [0-9a-f]{32} ]]; then
-    echo "the new package has no digest to compare ($content)"
-  elif ! curl -fsSL --output "$served" "$BASE_URL/rpm/packages/$nevra.rpm" 2>/dev/null; then
+  local nevra="$1" unsigned="$2" served="$3" entry check
+  entry="$(jq --compact-output --arg file "rpm/packages/$nevra.rpm" \
+    '[.. | objects | select(.file? == $file)][0] // empty' "$published_lock")"
+  if [[ -z "$entry" ]]; then
     echo "it is not published yet"
-  elif [[ "$(rpm_content "$served")" != "$content" ]]; then
-    echo "the published package holds something else ($(rpm_content "$served") instead of $content)"
+  elif [[ "$(jq --raw-output '.unsigned_sha256 // ""' <<<"$entry")" != "$unsigned" ]]; then
+    echo "the published package was signed from a different release file"
+  elif ! curl -fsSL --output "$served" "$BASE_URL/rpm/packages/$nevra.rpm" 2>/dev/null; then
+    echo "the site does not serve it"
+  elif [[ "$(sha256sum "$served" | cut -d' ' -f1)" != "$(jq --raw-output '.sha256' <<<"$entry")" ]]; then
+    echo "the site serves a different file than its lock file names"
   else
     check="$(rpm --dbpath "$WORK/rpmdb" --checksig "$served" 2>&1 || true)"
     if ! grep --quiet "signatures OK" <<<"$check"; then
@@ -145,14 +152,16 @@ rpm_published() {
 }
 
 # A published file never changes: signing a package again gives the same package different bytes. So a package
-# that the site already serves, with a good signature, is taken from there instead of being signed again.
+# that the site already serves, signed from the same release file, is taken from there instead of being signed again.
 unsigned=()
 for rpm in "${rpms[@]}"; do
   name="$(rpm --query --package --nosignature --queryformat '%{NAME}' "$rpm")"
+  arch="$(rpm --query --package --nosignature --queryformat '%{ARCH}' "$rpm")"
   nevra="$(rpm --query --package --nosignature --queryformat '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}' "$rpm")"
+  release_sha256="$(sha256sum "$rpm" | cut -d' ' -f1)"
   served="$WORK/served.rpm"
   rm -f "$served"
-  reason="$(rpm_published "$nevra" "$(rpm_content "$rpm")" "$served")"
+  reason="$(rpm_published "$nevra" "$release_sha256" "$served")"
   if [[ -z "$reason" ]]; then
     echo "Keeping the published $nevra.rpm"
     mv "$served" "$RPM/packages/$nevra.rpm"
@@ -162,7 +171,7 @@ for rpm in "${rpms[@]}"; do
     mv "$rpm" "$RPM/packages/$nevra.rpm"
     unsigned+=("$RPM/packages/$nevra.rpm")
   fi
-  record "$name" "$RPM/packages/$nevra.rpm"
+  record "$name" rpm "$arch" "$RPM/packages/$nevra.rpm" "$release_sha256"
 done
 
 if [[ "${#unsigned[@]}" != 0 ]]; then
@@ -191,9 +200,10 @@ for bundle in "${bundles[@]}"; do
   flatpak build-import-bundle --no-update-summary --gpg-sign="$KEY" "$FLATPAK/repo" "$bundle"
   # The folder a bundle was downloaded to is named after its package.
   package="$(basename "$(dirname "$bundle")")"
-  mkdir -p "$WORK/lock"
   comm -13 <(sort <<<"$before") <(ostree refs --repo="$FLATPAK/repo" | sort) | while read -r ref; do
-    echo "$(ostree rev-parse --repo="$FLATPAK/repo" "$ref")  $ref" >>"$WORK/lock/$package.flatpak"
+    jq --null-input --compact-output --arg package "$package" --arg arch "$(cut -d/ -f3 <<<"$ref")" \
+      --arg ref "$ref" --arg commit "$(ostree rev-parse --repo="$FLATPAK/repo" "$ref")" \
+      '{ package: $package, manager: "flatpak", arch: $arch, ref: $ref, commit: $commit }' >>"$WORK/lock.jsonl"
   done
 done
 flatpak build-update-repo --title="$TITLE" --gpg-sign="$KEY" "$FLATPAK/repo"
@@ -233,7 +243,7 @@ for package in "${pacman_packages[@]}"; do
   arch="$(awk -F' = ' '$1 == "arch" { print $2 }' <<<"$info")"
   mkdir -p "$PACMAN/$arch"
   mv "$package" "$PACMAN/$arch/$name-$version-$arch.pkg.tar.zst"
-  record "$name" "$PACMAN/$arch/$name-$version-$arch.pkg.tar.zst"
+  record "$name" pacman "$arch" "$PACMAN/$arch/$name-$version-$arch.pkg.tar.zst"
   sign --detach-sign --output "$PACMAN/$arch/$name-$version-$arch.pkg.tar.zst.sig" \
     "$PACMAN/$arch/$name-$version-$arch.pkg.tar.zst"
 done
@@ -260,30 +270,62 @@ if [[ "${#pacman_packages[@]}" != 0 ]]; then
   done
 fi
 
-# --- Lock files -----------------------------------------------------------------------------------------------------
+# --- Lock file ------------------------------------------------------------------------------------------------------
 
-# One record for each app of exactly what this build serves. They are published with the repositories, and the
-# workflow keeps a copy of each in the lock folder of the git repository.
-mkdir -p "$OUT/lock"
-while read -r repo package tag <&3; do
-  if [[ ! -s "$WORK/lock/$package.files" ]]; then
-    echo "No published file was recorded for $package" >&2
-    exit 1
+# A record of exactly what this build serves for each app. It is published with the repositories, and the workflow
+# keeps a copy of it in the git repository.
+while read -r entry; do
+  file="$(jq --raw-output '.file // empty' <<<"$entry")"
+  if [[ -n "$file" ]]; then
+    jq --compact-output --arg sha256 "$(sha256sum "$OUT/$file" | cut -d' ' -f1)" '. + { sha256: $sha256 }' <<<"$entry"
+  else
+    echo "$entry"
   fi
+done <"$WORK/lock.jsonl" >"$WORK/lock-hashed.jsonl"
+
+jq --null-input --rawfile versions "$OUT/versions.txt" --slurpfile entries "$WORK/lock-hashed.jsonl" --arg url "$BASE_URL" '
   {
-    echo "# $package $tag, as served by $BASE_URL"
-    echo "# A record written by the Publish workflow. No package manager reads this file."
-    echo "# Release: https://github.com/$repo/releases/tag/$tag"
-    echo "#"
-    echo "# SHA-256 and path on the site. Check a download with: sha256sum --check"
-    (cd "$OUT" && sort "$WORK/lock/$package.files" | xargs -d '\n' sha256sum)
-    if [[ -s "$WORK/lock/$package.flatpak" ]]; then
-      echo "#"
-      echo "# Flatpak commits"
-      sort -k2 "$WORK/lock/$package.flatpak" | sed 's/^/# /'
-    fi
-  } >"$OUT/lock/$package.lock"
-done 3<"$OUT/versions.txt"
+    note: "What \($url) serves. Written by the Publish workflow as a record: no package manager reads this file.",
+    packages: (
+      [$versions | split("\n")[] | select(length > 0) | split(" ") | { repo: .[0], package: .[1], version: .[2] }]
+      | map(. as $app | {
+          key: $app.package,
+          value: (
+            { version: $app.version, release: "https://github.com/\($app.repo)/releases/tag/\($app.version)" }
+            + (
+              [$entries[] | select(.package == $app.package)]
+              | group_by(.manager)
+              | map({
+                  key: .[0].manager,
+                  value: (
+                    sort_by(.arch)
+                    | map({
+                        key: .arch,
+                        value: (
+                          if .file then
+                            { file, sha256 } + (if .unsigned_sha256 then { unsigned_sha256 } else {} end)
+                          else
+                            { ref, commit }
+                          end
+                        )
+                      })
+                    | from_entries
+                  )
+                })
+              | from_entries
+            )
+          )
+        })
+      | from_entries
+    )
+  }' >"$OUT/packages.lock"
+
+if ! jq --exit-status '.packages | length > 0 and all(.[]; has("apt") and has("rpm") and has("flatpak"))' \
+  "$OUT/packages.lock" >/dev/null; then
+  echo "packages.lock does not record every repository for every app:" >&2
+  cat "$OUT/packages.lock" >&2
+  exit 1
+fi
 
 echo "Built in $OUT:"
 find "$OUT" -path "$FLATPAK/repo" -prune -o -type f -print | sort

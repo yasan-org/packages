@@ -141,8 +141,8 @@ jobs:
       # What the domain serves must be what was just built.
       - name: Check the published repositories
         run: |
-          files=(versions.txt key.asc apt/dists/stable/InRelease rpm/repodata/repomd.xml flatpak/repo/summary)
-          for file in public/arch/*/yasan-glass.db public/lock/*.lock; do
+          files=(versions.txt packages.lock key.asc apt/dists/stable/InRelease rpm/repodata/repomd.xml flatpak/repo/summary)
+          for file in public/arch/*/yasan-glass.db; do
             [[ -f "$file" ]] && files+=("${file#public/}")
           done
           for file in "${files[@]}"; do
@@ -231,7 +231,7 @@ jobs:
           retention-days: 1
 
   # The only job that writes to this repository. Each app gets one commit with everything that changed for it:
-  # its lock file, its cask and its Scoop manifest. An app is left for the next run if any job that worked on it
+  # its part of the lock file, its cask and its Scoop manifest. An app is left for the next run if any job that worked on it
   # failed, so that an update is never split across commits.
   commit:
     name: Commit
@@ -264,14 +264,12 @@ jobs:
           name: scoop
           path: incoming/bucket
 
-      # The lock files come from the site, so the repository records what is served, not what a job meant to serve.
-      - name: Fetch the lock files
+      # The lock file comes from the site, so the repository records what is served, not what a job meant to serve.
+      - name: Fetch the lock file
         run: |
-          mkdir -p incoming/lock
+          mkdir -p incoming
           curl -fsS "$BASE_URL/versions.txt" | tee incoming/versions.txt
-          while read -r _ package _; do
-            curl -fsS --output "incoming/lock/$package.lock" "$BASE_URL/lock/$package.lock"
-          done <incoming/versions.txt
+          curl -fsS --output incoming/packages.lock "$BASE_URL/packages.lock"
 
       - name: Commit
         run: |

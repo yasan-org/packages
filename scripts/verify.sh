@@ -140,15 +140,14 @@ else
   echo "No app publishes a pacman package"
 fi
 
-echo "== lock files"
-for package in $EXPECTED; do
-  [[ -f "$OUT/lock/$package.lock" ]] || { echo "$package has no lock file" >&2; exit 1; }
-  grep --quiet '^[0-9a-f]\{64\}  ' "$OUT/lock/$package.lock" || { echo "lock/$package.lock lists no files" >&2; exit 1; }
-  (cd "$OUT" && sha256sum --check --strict "lock/$package.lock")
-done
-if [[ "$(find "$OUT/lock" -type f | wc -l)" -ne "$(wc -l <<<"$EXPECTED")" ]]; then
-  echo "The lock folder does not hold exactly one file for each app" >&2
+echo "== lock file"
+recorded="$(jq --raw-output '.packages | keys[]' "$OUT/packages.lock" | sort)"
+if [[ "$recorded" != "$EXPECTED" ]]; then
+  printf 'packages.lock does not record exactly the expected packages.\nExpected:\n%s\nRecorded:\n%s\n' \
+    "$EXPECTED" "$recorded" >&2
   exit 1
 fi
+(cd "$OUT" && jq --raw-output '.. | objects | select(has("file")) | "\(.sha256)  \(.file)"' packages.lock |
+  sha256sum --check --strict)
 
 echo "All repositories verified"

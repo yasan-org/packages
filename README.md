@@ -94,7 +94,7 @@ scoop install yasan-glass/kepko-sample
 
 ## Checksums
 
-The [lock](lock) folder lists the SHA-256 of every file served from <https://packages.yasan.glass>.
+[packages.lock](packages.lock) lists the version and SHA-256 of every file served from <https://packages.yasan.glass>.
 
 ## Signing key
 
