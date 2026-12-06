@@ -3,7 +3,7 @@
 $ErrorActionPreference = 'Stop'
 
 if (-not (Get-Command scoop -ErrorAction SilentlyContinue)) {
-    Invoke-Expression "& {$(Invoke-RestMethod get.scoop.sh)} -RunAsAdmin"
+    & ([scriptblock]::Create((Invoke-RestMethod get.scoop.sh))) -RunAsAdmin
     $env:PATH = "$HOME\scoop\shims;$env:PATH"
 }
 
@@ -31,5 +31,5 @@ foreach ($manifest in $manifests) {
         throw "$package exited with code $($process.ExitCode) instead of staying open"
     }
     Stop-Process -Id $process.Id -Force
-    Write-Host "$package installs and starts"
+    Write-Output "$package installs and starts"
 }

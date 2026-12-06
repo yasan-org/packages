@@ -42,7 +42,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          Invoke-Expression "& {$(Invoke-RestMethod get.scoop.sh)} -RunAsAdmin"
+          & ([scriptblock]::Create((Invoke-RestMethod get.scoop.sh))) -RunAsAdmin
           $env:PATH = "$HOME\scoop\shims;$env:PATH"
           scoop bucket add yasan-glass "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY"
           foreach ($manifest in Get-ChildItem bucket -Filter *.json) {
