@@ -1,6 +1,6 @@
 # Packages
 
-Packages for Yasan Glass apps: Linux on x86_64 and arm64, and macOS on Apple Silicon through Homebrew.
+Packages for Yasan Glass apps: Linux on x86_64 and arm64, macOS on Apple Silicon through Homebrew, and Windows through Scoop.
 
 | App | Package | Flatpak ID |
 | --- | --- | --- |
@@ -64,6 +64,18 @@ brew tap yasan-org/packages https://github.com/yasan-org/packages
 
 ```sh
 brew install --cask yasan-org/packages/kepko-sample
+```
+
+## Windows
+
+With [Scoop](https://scoop.sh). Only `kepko-sample` is available for now.
+
+```sh
+scoop bucket add yasan-glass https://github.com/yasan-org/packages
+```
+
+```sh
+scoop install yasan-glass/kepko-sample
 ```
 
 ## Signing key

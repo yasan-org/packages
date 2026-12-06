@@ -1,0 +1,50 @@
+name: Scoop
+
+on:
+  push:
+    branches: [main]
+    paths: ["bucket/**", "scripts/check-scoop.ps1", ".github/workflows/scoop.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: scoop
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+# Checks the Scoop manifests when they change. The Publish workflow keeps them up to date.
+jobs:
+  check:
+    name: Check
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Check the manifests
+        shell: pwsh
+        run: scripts/check-scoop.ps1
+
+  # Installs every package the way a user does, from the repository address.
+  install:
+    name: Install
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install from the bucket
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Invoke-Expression "& {$(Invoke-RestMethod get.scoop.sh)} -RunAsAdmin"
+          $env:PATH = "$HOME\scoop\shims;$env:PATH"
+          scoop bucket add yasan-glass "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY"
+          foreach ($manifest in Get-ChildItem bucket -Filter *.json) {
+              scoop install "yasan-glass/$($manifest.BaseName)"
+              if ($LASTEXITCODE -ne 0) { throw "scoop could not install $($manifest.BaseName)" }
+              if (-not (Get-Command $manifest.BaseName -ErrorAction SilentlyContinue)) {
+                  throw "$($manifest.BaseName) is not on the PATH after installing it"
+              }
+          }

@@ -3,7 +3,7 @@ name: Publish
 on:
   push:
     branches: [main]
-    paths-ignore: ["**.md", "Casks/**", "scripts/check-casks.sh", ".github/workflows/homebrew.yml"]
+    paths-ignore: ["**.md", "Casks/**", "scripts/check-casks.sh", ".github/workflows/homebrew.yml", "bucket/**", "scripts/check-scoop.ps1", ".github/workflows/scoop.yml"]
   schedule:
     - cron: "47 4 * * *"
   workflow_dispatch:
@@ -37,6 +37,7 @@ jobs:
     outputs:
       repositories: ${{ steps.check.outputs.repositories }}
       casks: ${{ steps.check.outputs.casks }}
+      scoop: ${{ steps.check.outputs.scoop }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -47,7 +48,7 @@ jobs:
         run: gh workflow enable publish.yml --repo "$GITHUB_REPOSITORY"
 
       # The scheduled run only rebuilds the repositories when an app has a new release.
-      # A cask is out of date when its version is not the one in versions.txt.
+      # A cask or a Scoop manifest is out of date when its version is not the one in versions.txt.
       - name: Check for new releases
         id: check
         run: |
@@ -72,6 +73,16 @@ jobs:
             fi
           done <versions.txt
           echo "casks=${casks[*]}" >>"$GITHUB_OUTPUT"
+          scoop=()
+          while read -r _ package version; do
+            [[ -f "bucket/$package.json" ]] || continue
+            current="$(jq -r '.version' "bucket/$package.json")"
+            if [[ "$current" != "$version" ]]; then
+              echo "$package: $current -> $version"
+              scoop+=("$package=$version")
+            fi
+          done <versions.txt
+          echo "scoop=${scoop[*]}" >>"$GITHUB_OUTPUT"
 
   repositories:
     name: Repositories
@@ -183,4 +194,38 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add Casks
           git commit --message "Update the Homebrew casks"
+          git pull --rebase origin main
+          git push origin HEAD:main
+
+  # Moves the out-of-date Scoop manifests to the new versions. They are only committed once they install and start.
+  scoop:
+    name: Scoop
+    needs: releases
+    if: needs.releases.outputs.scoop != ''
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    env:
+      UPDATES: ${{ needs.releases.outputs.scoop }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Update the manifests
+        run: |
+          for update in $UPDATES; do
+            scripts/update-scoop.sh "${update%%=*}" "${update#*=}"
+          done
+
+      - name: Check the manifests
+        shell: pwsh
+        run: scripts/check-scoop.ps1
+
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add bucket
+          git commit --message "Update the Scoop manifests"
+          git pull --rebase origin main
           git push origin HEAD:main
