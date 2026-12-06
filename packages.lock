@@ -1,0 +1,51 @@
+{
+  "note": "What https://packages.yasan.glass serves. Written by the Publish workflow as a record: no package manager reads this file.",
+  "packages": {
+    "kepko-sample": {
+      "version": "1.8.7",
+      "release": "https://github.com/yasan-org/kepko/releases/tag/1.8.7",
+      "apt": {
+        "amd64": {
+          "file": "apt/pool/main/k/kepko-sample/kepko-sample_1.8.7_amd64.deb",
+          "sha256": "4218dcd354cdf1a4ce4a5d23e70edb9c4954c59b2eedc533a9ce7efc0779893a"
+        },
+        "arm64": {
+          "file": "apt/pool/main/k/kepko-sample/kepko-sample_1.8.7_arm64.deb",
+          "sha256": "18f79de81ad5a29f43144c1d79f83e6ce434cea2016b94f00ca5ee5fc2da625a"
+        }
+      },
+      "flatpak": {
+        "aarch64": {
+          "ref": "app/glass.yasan.kepko.sample/aarch64/master",
+          "commit": "012a590fe32031ea9be588f36773c451f07f69cbf9631317efa5577638e3e935"
+        },
+        "x86_64": {
+          "ref": "app/glass.yasan.kepko.sample/x86_64/master",
+          "commit": "bb1d2b2cb4c7fc6b8336296f5c394be9498a2469996b1e1f51147d458faca521"
+        }
+      },
+      "pacman": {
+        "aarch64": {
+          "file": "arch/aarch64/kepko-sample-1.8.7-1-aarch64.pkg.tar.zst",
+          "sha256": "ecbbf1cef2c817c90cbd45551e87970c96410a0872adbec119afef644ece5fa5"
+        },
+        "x86_64": {
+          "file": "arch/x86_64/kepko-sample-1.8.7-1-x86_64.pkg.tar.zst",
+          "sha256": "66b0fe5481478475af7bebf78f69f764a3aec66f7e85954f9ef2bcb7be2af5a1"
+        }
+      },
+      "rpm": {
+        "aarch64": {
+          "file": "rpm/packages/kepko-sample-1.8.7-1.aarch64.rpm",
+          "sha256": "327592b3abf22c6a6c19d4f34807bd855956957bf68ce45b950cea9f2172654a",
+          "unsigned_sha256": "c470e9cf439cc5208570844e15a1711ca873185ff619c02aba81abe69e15137a"
+        },
+        "x86_64": {
+          "file": "rpm/packages/kepko-sample-1.8.7-1.x86_64.rpm",
+          "sha256": "30e04651ff4e0e9be5e3d1860927e62157e63a522a5361c9cdeb99dff12e0d70",
+          "unsigned_sha256": "7131df4068bec58e6f5af91f7a3a980a70fc6e01a899ed9465e7717fd8e8b99a"
+        }
+      }
+    }
+  }
+}
