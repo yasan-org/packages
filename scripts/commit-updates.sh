@@ -39,8 +39,6 @@ while read -r repo package version <&3; do
     continue
   fi
 
-  changed_version=false
-
   old="$(locked "$LOCK" "$package")"
   new="$(locked "$INCOMING/$LOCK" "$package")"
   if [[ "$new" == null ]]; then
@@ -52,9 +50,7 @@ while read -r repo package version <&3; do
     exit 1
   fi
   if [[ "$old" != null ]]; then
-    if [[ "$(jq --raw-output '.version' <<<"$old")" != "$version" ]]; then
-      changed_version=true
-    else
+    if [[ "$(jq --raw-output '.version' <<<"$old")" == "$version" ]]; then
       # A file that is already published must keep its checksum.
       altered="$(jq --null-input --raw-output --argjson old "$old" --argjson new "$new" '
         def checksums:
@@ -77,14 +73,10 @@ while read -r repo package version <&3; do
 
   for file in "Casks/$package.rb" "bucket/$package.json"; do
     [[ -f "$INCOMING/$file" ]] || continue
-    current="$(version_of "$file")"
     incoming="$(version_of "$INCOMING/$file")"
     if [[ "$incoming" != "$version" ]]; then
       echo "::error::$file is for $incoming, but $package is at $version"
       exit 1
-    fi
-    if [[ -n "$current" && "$current" != "$incoming" ]]; then
-      changed_version=true
     fi
     mkdir -p "$(dirname "$file")"
     cp "$INCOMING/$file" "$file"
@@ -97,11 +89,7 @@ while read -r repo package version <&3; do
     continue
   fi
 
-  if [[ "$changed_version" == true ]]; then
-    title="Update $package to $version"
-  else
-    title="Record what is published of $package $version"
-  fi
+  title="Update $package to $version"
   {
     echo "$title"
     echo
