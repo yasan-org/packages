@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Builds the signed apt, rpm and Flatpak repositories from the latest release of every app in apps.txt.
+# Builds the signed apt, rpm, Flatpak and pacman repositories from the latest release of every app in apps.txt.
 #
 # Usage: GPG_KEY_ID=<fingerprint> scripts/build.sh <output directory>
 #
-# Needs: gh, gpg (with the secret key imported), dpkg-deb, apt-ftparchive, rpm, rpmsign, createrepo_c, flatpak, ostree.
+# Needs: gh, gpg (with the secret key imported), dpkg-deb, apt-ftparchive, rpm, rpmsign, createrepo_c, flatpak, ostree,
+# bsdtar and docker.
 set -euo pipefail
 
 OUT="${1:?usage: build.sh <output directory>}"
@@ -38,13 +39,15 @@ while read -r repo package tag <&3; do
   gh release download "$tag" --repo "$repo" --dir "$WORK/downloads/$package" \
     --pattern "$package-linux-*-$tag.deb" \
     --pattern "$package-linux-*-$tag.rpm" \
-    --pattern "$package-linux-*-$tag.flatpak"
+    --pattern "$package-linux-*-$tag.flatpak" \
+    --pattern "$package-linux-*-$tag.pkg.tar.zst"
 done 3<"$OUT/versions.txt"
 
 shopt -s nullglob
 debs=("$WORK"/downloads/*/*.deb)
 rpms=("$WORK"/downloads/*/*.rpm)
 bundles=("$WORK"/downloads/*/*.flatpak)
+pacman_packages=("$WORK"/downloads/*/*.pkg.tar.zst)
 shopt -u nullglob
 
 if [[ "${#debs[@]}" == 0 ]]; then
@@ -161,6 +164,43 @@ SuggestRemoteName=$NAME
 GPGKey=$KEY_BASE64
 EOF
   done
+
+# --- pacman ---------------------------------------------------------------------------------------------------------
+
+# Not every app publishes a pacman package yet, so this repository holds the ones that do.
+PACMAN="$OUT/arch"
+for package in "${pacman_packages[@]}"; do
+  info="$(bsdtar -xOf "$package" .PKGINFO)"
+  name="$(awk -F' = ' '$1 == "pkgname" { print $2 }' <<<"$info")"
+  version="$(awk -F' = ' '$1 == "pkgver" { print $2 }' <<<"$info")"
+  arch="$(awk -F' = ' '$1 == "arch" { print $2 }' <<<"$info")"
+  mkdir -p "$PACMAN/$arch"
+  mv "$package" "$PACMAN/$arch/$name-$version-$arch.pkg.tar.zst"
+  sign --detach-sign --output "$PACMAN/$arch/$name-$version-$arch.pkg.tar.zst.sig" \
+    "$PACMAN/$arch/$name-$version-$arch.pkg.tar.zst"
+done
+
+if [[ "${#pacman_packages[@]}" != 0 ]]; then
+  for arch in x86_64 aarch64; do
+    if [[ ! -d "$PACMAN/$arch" ]]; then
+      echo "No pacman package for $arch" >&2
+      exit 1
+    fi
+    # repo-add only exists on Arch Linux. It writes the database as an archive with a link beside it; a file server
+    # needs the database itself under the name pacman asks for.
+    docker run --rm --volume "$PACMAN/$arch:/repo" --env "OWNER=$(id -u):$(id -g)" archlinux:latest bash -c '
+      set -euo pipefail
+      cd /repo
+      repo-add --quiet '"$NAME"'.db.tar.gz *.pkg.tar.zst
+      rm '"$NAME"'.db '"$NAME"'.files
+      mv '"$NAME"'.db.tar.gz '"$NAME"'.db
+      mv '"$NAME"'.files.tar.gz '"$NAME"'.files
+      chown "$OWNER" '"$NAME"'.db '"$NAME"'.files
+    '
+    sign --detach-sign --output "$PACMAN/$arch/$NAME.db.sig" "$PACMAN/$arch/$NAME.db"
+    sign --detach-sign --output "$PACMAN/$arch/$NAME.files.sig" "$PACMAN/$arch/$NAME.files"
+  done
+fi
 
 echo "Built in $OUT:"
 find "$OUT" -path "$FLATPAK/repo" -prune -o -type f -print | sort

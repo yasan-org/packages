@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks a build from scripts/build.sh the way a client would: serves it locally, then reads it with apt and Flatpak
+# Checks a build from scripts/build.sh the way a client would: serves it locally, then reads it with apt, Flatpak and pacman
 # and verifies every signature against the published key.
 #
 # Usage: scripts/verify.sh <output directory>
@@ -92,6 +92,52 @@ apps="$(wc -l <<<"$EXPECTED")"
 if [[ "$refs" -ne "$apps" ]]; then
   echo "The Flatpak repository has $refs apps, expected $apps" >&2
   exit 1
+fi
+
+echo "== pacman"
+if [[ -d "$OUT/arch" ]]; then
+  export GNUPGHOME="$WORK/gnupg"
+  for arch in x86_64 aarch64; do
+    for signature in "$OUT/arch/$arch"/*.sig; do
+      gpg --batch --verify "$signature" "${signature%.sig}"
+    done
+    names="$(for package in "$OUT/arch/$arch"/*.pkg.tar.zst; do
+      bsdtar -xOf "$package" .PKGINFO | awk -F' = ' '$1 == "pkgname" { print $2 }'
+    done | sort)"
+    listed="$(bsdtar -tf "$OUT/arch/$arch/yasan-glass.db" | awk -F/ 'NF == 2 && $2 == "desc" { print $1 }' |
+      sed -E 's/-[^-]+-[^-]+$//' | sort)"
+    if [[ -z "$names" || "$names" != "$listed" ]]; then
+      printf 'The pacman database for %s does not list its packages.\nPackages:\n%s\nListed:\n%s\n' \
+        "$arch" "$names" "$listed" >&2
+      exit 1
+    fi
+    if [[ -n "${previous:-}" && "$previous" != "$names" ]]; then
+      echo "The pacman repositories for x86_64 and aarch64 hold different packages" >&2
+      exit 1
+    fi
+    previous="$names"
+  done
+  fingerprint="$(gpg --batch --show-keys --with-colons "$OUT/key.asc" | awk -F: '$1 == "fpr" { print $10; exit }')"
+  unset GNUPGHOME
+
+  # The same steps as in the readme, on Arch Linux itself. It only publishes an x86_64 image.
+  docker run --rm --network host --volume "$OUT/key.asc:/key.asc:ro" \
+    --env "FINGERPRINT=$fingerprint" --env "URL=$URL" archlinux:latest bash -c '
+      set -euo pipefail
+      pacman-key --init
+      pacman-key --add /key.asc
+      pacman-key --lsign-key "$FINGERPRINT"
+      printf "[yasan-glass]\nSigLevel = Required\nServer = %s/arch/\$arch\n" "$URL" >>/etc/pacman.conf
+      pacman -Sy --noconfirm
+      packages="$(pacman -Slq yasan-glass)"
+      [[ -n "$packages" ]]
+      for package in $packages; do
+        pacman -S --noconfirm "$package"
+        test -x "/usr/bin/$package"
+      done
+    '
+else
+  echo "No app publishes a pacman package"
 fi
 
 echo "All repositories verified"

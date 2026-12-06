@@ -43,6 +43,20 @@ sudo zypper addrepo https://packages.yasan.glass/rpm/yasan-glass.repo
 sudo zypper install kepko-sample
 ```
 
+## Arch Linux
+
+Only `kepko-sample` is available for now.
+
+```sh
+curl -fsSL https://packages.yasan.glass/key.asc | sudo pacman-key --add -
+sudo pacman-key --lsign-key 54EEFF39232D118968DE46809822BA69844CCF8A
+printf '[yasan-glass]\nSigLevel = Required\nServer = https://packages.yasan.glass/arch/$arch\n' | sudo tee -a /etc/pacman.conf
+```
+
+```sh
+sudo pacman -Sy kepko-sample
+```
+
 ## Flatpak
 
 ```sh
