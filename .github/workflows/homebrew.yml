@@ -1,0 +1,135 @@
+name: Homebrew
+
+on:
+  push:
+    branches: [main]
+    paths: ["Casks/**", "scripts/check-casks.sh", ".github/workflows/homebrew.yml"]
+  schedule:
+    - cron: "7 5 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: homebrew
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  TAP: yasan-org/packages
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  # Moves each cask to the newest release of its app. A cask is only committed once every check passes.
+  update:
+    name: Update
+    if: github.event_name != 'push'
+    runs-on: macos-26
+    permissions:
+      actions: write
+      contents: write
+    steps:
+      - name: Set up Homebrew
+        uses: Homebrew/actions/setup-homebrew@1f8e202ffddf94def7f42f6fa3a482e821489f9c # 2026.07.10.1
+        with:
+          token: ${{ github.token }}
+
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # GitHub disables scheduled workflows after 60 days without repository activity; enabling resets that.
+      - name: Keep the schedule alive
+        if: github.event_name == 'schedule'
+        run: gh workflow enable homebrew.yml --repo "$GITHUB_REPOSITORY"
+
+      # Homebrew only finds a repository without the homebrew- prefix when it is linked in under that name.
+      - name: Tap this repository
+        run: |
+          taps="$(brew --repository)/Library/Taps/${TAP%/*}"
+          mkdir -p "$taps"
+          ln -s "$GITHUB_WORKSPACE" "$taps/homebrew-${TAP#*/}"
+
+      - name: Update outdated casks
+        id: update
+        run: |
+          updated=false
+          for file in Casks/*.rb; do
+            cask="$(basename "$file" .rb)"
+            livecheck="$(brew livecheck --cask --newer-only --json "$TAP/$cask")"
+            version="$(jq -r ".[0].version.latest // empty" <<<"$livecheck")"
+            if [[ -z "$version" ]]; then
+              echo "$cask is up to date"
+              continue
+            fi
+            echo "Updating $cask to $version"
+            brew bump-cask-pr --write-only --version "$version" "$TAP/$cask"
+            updated=true
+          done
+          echo "updated=$updated" >>"$GITHUB_OUTPUT"
+
+      - name: Check the casks
+        if: steps.update.outputs.updated == 'true'
+        run: scripts/check-casks.sh
+
+      - name: Commit
+        if: steps.update.outputs.updated == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Casks
+          git commit --message "Update the Homebrew casks"
+          git push origin HEAD:main
+
+  check:
+    name: Check
+    if: github.event_name != 'schedule'
+    runs-on: macos-26
+    steps:
+      - name: Set up Homebrew
+        uses: Homebrew/actions/setup-homebrew@1f8e202ffddf94def7f42f6fa3a482e821489f9c # 2026.07.10.1
+        with:
+          token: ${{ github.token }}
+
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Tap this repository
+        run: |
+          taps="$(brew --repository)/Library/Taps/${TAP%/*}"
+          mkdir -p "$taps"
+          ln -s "$GITHUB_WORKSPACE" "$taps/homebrew-${TAP#*/}"
+
+      - name: Check the casks
+        run: scripts/check-casks.sh
+
+  # Installs every cask the way a user does, from the repository address.
+  install:
+    name: Install (${{ matrix.runner }})
+    if: github.event_name != 'schedule'
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-26, ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Set up Homebrew
+        uses: Homebrew/actions/setup-homebrew@1f8e202ffddf94def7f42f6fa3a482e821489f9c # 2026.07.10.1
+        with:
+          token: ${{ github.token }}
+
+      - name: Add the tap
+        run: brew tap "$TAP" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+
+      - name: Install the casks
+        run: |
+          for file in "$(brew --repository "$TAP")"/Casks/*.rb; do
+            cask="$(basename "$file" .rb)"
+            brew install --cask "$TAP/$cask"
+            if [[ "$RUNNER_OS" == "Linux" ]]; then
+              test -x "$(brew --prefix)/bin/$cask"
+            fi
+          done

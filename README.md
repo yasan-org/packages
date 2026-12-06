@@ -1,6 +1,6 @@
 # Packages
 
-Linux packages for Yasan Glass apps, for x86_64 and arm64.
+Packages for Yasan Glass apps: Linux on x86_64 and arm64, and macOS on Apple Silicon through Homebrew.
 
 | App | Package | Flatpak ID |
 | --- | --- | --- |
@@ -56,7 +56,15 @@ flatpak install yasan-glass glass.yasan.kepko.sample
 
 ## Homebrew
 
-See [yasan-org/homebrew-tap](https://github.com/yasan-org/homebrew-tap).
+For macOS (Apple Silicon) and Linux.
+
+```sh
+brew tap yasan-org/packages https://github.com/yasan-org/packages
+```
+
+```sh
+brew install --cask kepko-sample
+```
 
 ## Signing key
 
