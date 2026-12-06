@@ -1,7 +1,7 @@
 cask "kepko-sample" do
   arch arm: "arm64", intel: "x86_64"
 
-  version "1.8.4"
+  version "1.8.3"
   sha256 arm:          "d62925e9d846df1ecfb642316466fc9a923f4d6528a3555b571b28a1a3efe519",
          arm64_linux:  "82b39047746eb390fae24eb2a8eca05893f402d4e52d0e1cb1adfbe40bdaf19a",
          x86_64_linux: "c9e7f1c082bde492fdf598cbc75c629df0c33714323d1f7c317f564c1c9f96d4"

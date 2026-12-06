@@ -13,7 +13,6 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  actions: write
   contents: read
 
 defaults:
@@ -28,9 +27,16 @@ env:
   GH_TOKEN: ${{ github.token }}
 
 jobs:
-  publish:
-    name: Publish
+  # The one place that looks for new app releases. The other jobs only run for what is out of date.
+  releases:
+    name: Releases
     runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    outputs:
+      repositories: ${{ steps.check.outputs.repositories }}
+      casks: ${{ steps.check.outputs.casks }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -40,20 +46,43 @@ jobs:
         if: github.event_name == 'schedule'
         run: gh workflow enable publish.yml --repo "$GITHUB_REPOSITORY"
 
-      # The scheduled run only rebuilds when an app has a new release.
+      # The scheduled run only rebuilds the repositories when an app has a new release.
+      # A cask is out of date when its version is not the one in versions.txt.
       - name: Check for new releases
         id: check
         run: |
           scripts/versions.sh | tee versions.txt
           if [[ "$GITHUB_EVENT_NAME" == "schedule" ]] &&
             curl -fsS "$BASE_URL/versions.txt" | cmp --silent - versions.txt; then
-            echo "changed=false" >>"$GITHUB_OUTPUT"
+            echo "repositories=false" >>"$GITHUB_OUTPUT"
           else
-            echo "changed=true" >>"$GITHUB_OUTPUT"
+            echo "repositories=true" >>"$GITHUB_OUTPUT"
           fi
+          casks=()
+          while read -r _ package version; do
+            [[ -f "Casks/$package.rb" ]] || continue
+            current="$(awk '$1 == "version" { gsub(/"/, "", $2); print $2; exit }' "Casks/$package.rb")"
+            if [[ -z "$current" ]]; then
+              echo "::error::Casks/$package.rb has no version"
+              exit 1
+            fi
+            if [[ "$current" != "$version" ]]; then
+              echo "$package: $current -> $version"
+              casks+=("$package=$version")
+            fi
+          done <versions.txt
+          echo "casks=${casks[*]}" >>"$GITHUB_OUTPUT"
+
+  repositories:
+    name: Repositories
+    needs: releases
+    if: needs.releases.outputs.repositories == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
 
       - name: Install tools
-        if: steps.check.outputs.changed == 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y apt-utils createrepo-c flatpak gnupg ostree rpm
@@ -63,7 +92,6 @@ jobs:
           sudo dpkg --install "rclone-v$PINNED_RCLONE_VERSION-linux-amd64.deb"
 
       - name: Import signing key
-        if: steps.check.outputs.changed == 'true'
         env:
           GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
         run: |
@@ -72,17 +100,14 @@ jobs:
           echo "GPG_KEY_ID=$fingerprint" >>"$GITHUB_ENV"
 
       - name: Build
-        if: steps.check.outputs.changed == 'true'
         run: scripts/build.sh public
 
       - name: Verify
-        if: steps.check.outputs.changed == 'true'
         run: scripts/verify.sh public
 
       # Packages go up before the indexes that point at them, then files that are no longer listed are removed.
       # versions.txt goes last, so that a failed upload is retried by the next scheduled run.
       - name: Upload
-        if: steps.check.outputs.changed == 'true'
         env:
           RCLONE_CONFIG_R2_TYPE: s3
           RCLONE_CONFIG_R2_PROVIDER: Cloudflare
@@ -103,7 +128,6 @@ jobs:
 
       # What the domain serves must be what was just built.
       - name: Check the published repositories
-        if: steps.check.outputs.changed == 'true'
         run: |
           for file in versions.txt key.asc apt/dists/stable/InRelease rpm/repodata/repomd.xml flatpak/repo/summary; do
             if ! curl -fsS "$BASE_URL/$file" | cmp - "public/$file"; then
@@ -111,3 +135,52 @@ jobs:
               exit 1
             fi
           done
+
+  # Moves the out-of-date casks to the new versions. They are only committed once every check passes.
+  casks:
+    name: Casks
+    needs: releases
+    if: needs.releases.outputs.casks != ''
+    runs-on: macos-26
+    permissions:
+      contents: write
+    env:
+      TAP: yasan-org/packages
+      CASKS: ${{ needs.releases.outputs.casks }}
+    steps:
+      # Checkout comes first and keeps no credentials: Homebrew sets up its own, and git rejects two sets.
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Homebrew
+        uses: Homebrew/actions/setup-homebrew@1f8e202ffddf94def7f42f6fa3a482e821489f9c # 2026.07.10.1
+        with:
+          token: ${{ github.token }}
+
+      # Homebrew only finds a repository without the homebrew- prefix when it is linked in under that name.
+      - name: Tap this repository
+        run: |
+          taps="$(brew --repository)/Library/Taps/${TAP%/*}"
+          mkdir -p "$taps"
+          ln -s "$GITHUB_WORKSPACE" "$taps/homebrew-${TAP#*/}"
+          brew trust "$TAP"
+
+      - name: Update the casks
+        run: |
+          for update in $CASKS; do
+            echo "Updating ${update%%=*} to ${update#*=}"
+            brew bump-cask-pr --write-only --version "${update#*=}" "$TAP/${update%%=*}"
+          done
+
+      - name: Check the casks
+        run: scripts/check-casks.sh
+
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Casks
+          git commit --message "Update the Homebrew casks"
+          git push origin HEAD:main
