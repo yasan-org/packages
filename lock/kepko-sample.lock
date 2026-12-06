@@ -1,0 +1,15 @@
+# kepko-sample 1.8.7, as served by https://packages.yasan.glass
+# A record written by the Publish workflow. No package manager reads this file.
+# Release: https://github.com/yasan-org/kepko/releases/tag/1.8.7
+#
+# SHA-256 and path on the site. Check a download with: sha256sum --check
+4218dcd354cdf1a4ce4a5d23e70edb9c4954c59b2eedc533a9ce7efc0779893a  apt/pool/main/k/kepko-sample/kepko-sample_1.8.7_amd64.deb
+18f79de81ad5a29f43144c1d79f83e6ce434cea2016b94f00ca5ee5fc2da625a  apt/pool/main/k/kepko-sample/kepko-sample_1.8.7_arm64.deb
+ecbbf1cef2c817c90cbd45551e87970c96410a0872adbec119afef644ece5fa5  arch/aarch64/kepko-sample-1.8.7-1-aarch64.pkg.tar.zst
+66b0fe5481478475af7bebf78f69f764a3aec66f7e85954f9ef2bcb7be2af5a1  arch/x86_64/kepko-sample-1.8.7-1-x86_64.pkg.tar.zst
+c8e7925c92993ff1461f55d6697eaeddaa20e8ac02cf7c8b7d99cfd5b4c43fa8  rpm/packages/kepko-sample-1.8.7-1.aarch64.rpm
+262431f0d2498aa88fc08749bc57a9357951f1cf42d36c5e11572f8c5d630713  rpm/packages/kepko-sample-1.8.7-1.x86_64.rpm
+#
+# Flatpak commits
+# 012a590fe32031ea9be588f36773c451f07f69cbf9631317efa5577638e3e935  app/glass.yasan.kepko.sample/aarch64/master
+# bb1d2b2cb4c7fc6b8336296f5c394be9498a2469996b1e1f51147d458faca521  app/glass.yasan.kepko.sample/x86_64/master
