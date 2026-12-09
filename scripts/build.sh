@@ -274,14 +274,14 @@ fi
 
 # --- F-Droid --------------------------------------------------------------------------------------------------------
 
-# The apps that apps.txt gives an Android application ID, as "<package> <application ID>".
+# "<package> <application ID>" for each app that apps.txt gives an Android application ID.
 android_apps="$(awk '$1 !~ /^#/ && NF >= 3 { print $2, $3 }' "$ROOT/apps.txt")"
 
 if [[ -n "$android_apps" ]]; then
   FDROID="$OUT/fdroid"
   mkdir -p "$FDROID" "$WORK/fdroid/repo"
 
-  # Users trust the fingerprint committed to this repository, so refuse to sign the index with any other key.
+  # Users trust the committed fingerprint, so refuse to sign with any other key.
   keystore="${FDROID_KEYSTORE:?set FDROID_KEYSTORE to the keystore that signs the F-Droid index}"
   : "${FDROID_KEYSTORE_PASSWORD:?set FDROID_KEYSTORE_PASSWORD to the password of the F-Droid keystore}"
   if [[ ! -f "$ROOT/fdroid/fingerprint" ]]; then
@@ -289,7 +289,7 @@ if [[ -n "$android_apps" ]]; then
     exit 1
   fi
   committed="$(tr -d '[:space:]' <"$ROOT/fdroid/fingerprint")"
-  # keytool writes the certificate itself, and the fingerprint is the SHA-256 of that. It reports errors on stdout.
+  # The fingerprint is the SHA-256 of the certificate. keytool reports errors on stdout.
   if ! keytool -exportcert -keystore "$keystore" -storepass:env FDROID_KEYSTORE_PASSWORD -alias "$NAME" \
     -file "$WORK/fdroid/certificate" >&2; then
     echo "Could not read the certificate of $NAME from the F-Droid keystore" >&2
@@ -301,9 +301,7 @@ if [[ -n "$android_apps" ]]; then
     exit 1
   fi
 
-  # F-Droid shows the modification time of an APK as the day the app was last updated, so give each APK the time
-  # of its release, not of this build. The APK itself is published as released, with the signature of its developer.
-  # Only the apps that apps.txt gives an Android application ID are published, whatever else a release carries.
+  # F-Droid dates an app by the modification time of its APK, so set it to the time of the release.
   while read -r repo package tag <&3; do
     apk="$WORK/downloads/$package/$package-android-$tag.apk"
     grep --quiet "^$package " <<<"$android_apps" || continue
@@ -312,7 +310,9 @@ if [[ -n "$android_apps" ]]; then
     mv "$apk" "$WORK/fdroid/repo/"
   done 3<"$OUT/versions.txt"
 
+  # fdroid cannot read the XML icons of the APKs, so the icons come from the metadata folders.
   cp -R "$ROOT/fdroid/metadata" "$WORK/fdroid/metadata"
+  cp "$ROOT/fdroid/icon.png" "$WORK/fdroid/icon.png"
   cat >"$WORK/fdroid/config.yml" <<EOF
 repo_url: $BASE_URL/fdroid/repo
 repo_name: $TITLE
@@ -323,21 +323,30 @@ repo_keyalias: $NAME
 keystorepass: {env: FDROID_KEYSTORE_PASSWORD}
 keypass: {env: FDROID_KEYSTORE_PASSWORD}
 EOF
-  # It holds no password, but fdroid warns about any configuration that others can read.
+  # fdroid warns about a configuration that others can read.
   chmod 600 "$WORK/fdroid/config.yml"
   (cd "$WORK/fdroid" && fdroid update --use-date-from-apk)
-  # A record of the run that made the index, which no client reads.
+  # A log of this run, which no client reads.
   rm -rf "$WORK/fdroid/repo/status"
   mv "$WORK/fdroid/repo" "$FDROID/repo"
 
-  # fdroid leaves out an APK that has no metadata file, or that is not signed with the key its metadata file names,
-  # and does not fail. So the index must hold exactly one version of every app that apps.txt names, and nothing else.
+  # fdroid silently generates an icon when it does not find this one.
+  if ! cmp --silent "$ROOT/fdroid/icon.png" "$FDROID/repo/icons/icon.png"; then
+    echo "The icon of the F-Droid repository is not fdroid/icon.png" >&2
+    exit 1
+  fi
+
+  # fdroid silently leaves out an APK without metadata, or signed with a key its metadata does not name.
   while read -r package app_id; do
     files="$(jq --raw-output --arg id "$app_id" '.packages[$id].versions // {} | .[].file.name' \
       "$FDROID/repo/index-v2.json")"
     if [[ -z "$files" || "$files" == *$'\n'* ]]; then
       echo "The F-Droid index does not hold exactly one version of $app_id ($package):" >&2
       echo "its APK must name that application ID and be signed with the key in fdroid/metadata/$app_id.yml" >&2
+      exit 1
+    fi
+    if ! jq --exit-status --arg id "$app_id" '.packages[$id].metadata.icon' "$FDROID/repo/index-v2.json" >/dev/null; then
+      echo "$app_id has no icon in the F-Droid index: it belongs in fdroid/metadata/$app_id/en-US/icon.png" >&2
       exit 1
     fi
     record "$package" fdroid all "$FDROID/repo$files"
@@ -348,7 +357,7 @@ EOF
     echo "$android_apps" >&2
     exit 1
   fi
-  # An APK that the index does not name would be served without any of these checks.
+  # An APK outside the index would be served unchecked.
   served="$(find "$FDROID/repo" -maxdepth 1 -name '*.apk' | wc -l | tr -d ' ')"
   if [[ "$served" != "$indexed" ]]; then
     echo "The F-Droid repository holds $served APKs, but its index names $indexed" >&2

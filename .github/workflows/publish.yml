@@ -112,7 +112,7 @@ jobs:
           curl -fsSLO "https://github.com/rclone/rclone/releases/download/$PINNED_RCLONE_VERSION/rclone-$PINNED_RCLONE_VERSION-linux-amd64.deb"
           sha256sum --check <<<"$PINNED_RCLONE_SHA256  rclone-$PINNED_RCLONE_VERSION-linux-amd64.deb"
           sudo dpkg --install "rclone-$PINNED_RCLONE_VERSION-linux-amd64.deb"
-          # The runner already has what else F-Droid needs: Java, and the Android SDK that ANDROID_HOME names.
+          # fdroid also needs Java and the Android SDK, which the runner has.
           pipx install "fdroidserver==$PINNED_FDROIDSERVER_VERSION"
 
       - name: Import signing key
@@ -123,7 +123,7 @@ jobs:
           fingerprint="$(gpg --batch --list-secret-keys --with-colons | awk -F: '$1 == "fpr" { print $10; exit }')"
           echo "GPG_KEY_ID=$fingerprint" >>"$GITHUB_ENV"
 
-      # The F-Droid index is signed with its own key, since Android has no use for a GPG key.
+      # F-Droid cannot use the GPG key, so its index has a key of its own.
       - name: Import F-Droid key
         env:
           FDROID_KEYSTORE_BASE64: ${{ secrets.FDROID_KEYSTORE }}

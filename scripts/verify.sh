@@ -143,7 +143,7 @@ else
 fi
 
 echo "== fdroid"
-# The apps that apps.txt gives an Android application ID, as "<package> <application ID>".
+# "<package> <application ID>" for each app that apps.txt gives an Android application ID.
 android_apps="$(awk '$1 !~ /^#/ && NF >= 3 { print $2, $3 }' "$ROOT/apps.txt")"
 if [[ -n "$android_apps" ]]; then
   apksigner="$(command -v apksigner || true)"
@@ -154,9 +154,9 @@ if [[ -n "$android_apps" ]]; then
   [[ -n "$apksigner" ]] || { echo "The Android SDK has no build tools, so no apksigner" >&2; exit 1; }
   mkdir "$WORK/fdroid"
 
-  # A client starts at entry.jar, which must be signed with the key whose fingerprint the readme gives.
+  # A client starts at entry.jar, which must be signed with the committed key.
   curl -fsS "$URL/fdroid/repo/entry.jar" -o "$WORK/fdroid/entry.jar"
-  # jarsigner also warns that the certificate is self-signed, as every F-Droid key is, so only its verdict is shown.
+  # jarsigner warns about every self-signed certificate, so only its verdict is shown.
   jarsigner -verify "$WORK/fdroid/entry.jar" >"$WORK/fdroid/jarsigner" 2>&1 || true
   if ! grep --line-regexp "jar verified." "$WORK/fdroid/jarsigner"; then
     echo "entry.jar has no good signature:" >&2
@@ -185,9 +185,9 @@ if [[ -n "$android_apps" ]]; then
     exit 1
   fi
 
-  # Every APK must be the file the index describes, signed with the key that this repository pins for the app.
+  # Every APK must match the index and be signed with the key pinned for its app.
   for app_id in $indexed; do
-    # One key on the line of the field, or a list of keys below it. Nothing else in the file is 64 hex digits long.
+    # The pinned keys are the only 64-digit hex strings in the file.
     allowed="$(grep -v '^#' "$ROOT/fdroid/metadata/$app_id.yml" | grep -o -i -E '\b[0-9a-f]{64}\b' |
       tr 'A-F' 'a-f' || true)"
     [[ -n "$allowed" ]] || { echo "fdroid/metadata/$app_id.yml names no signing key" >&2; exit 1; }
@@ -198,8 +198,7 @@ if [[ -n "$android_apps" ]]; then
       curl -fsS "$URL/fdroid/repo$name" -o "$WORK/fdroid/app.apk"
       sha256sum --check --strict <<<"$sha256  $WORK/fdroid/app.apk"
       "$apksigner" verify --print-certs "$WORK/fdroid/app.apk" >"$WORK/fdroid/certs"
-      # Older build tools write "Signer #1 certificate SHA-256 digest", newer ones "V3.0 Signer: certificate SHA-256
-      # digest". A source stamp is not a signer of the APK.
+      # The line starts with "Signer #1" or "V3.0 Signer:", depending on the build tools. A source stamp is no signer.
       signers="$(grep -v '^Source Stamp' "$WORK/fdroid/certs" |
         sed -n -E 's/^.*Signer.* certificate SHA-256 digest: ([0-9A-Fa-f]{64})$/\1/p' | tr 'A-F' 'a-f' | sort -u)"
       [[ -n "$signers" ]] || { echo "apksigner names no signer of $name:" >&2; cat "$WORK/fdroid/certs" >&2; exit 1; }
