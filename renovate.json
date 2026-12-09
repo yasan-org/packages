@@ -52,6 +52,15 @@
       "versioningTemplate": "loose"
     }
   ],
+  "customDatasources": {
+    "android-build-tools": {
+      "defaultRegistryUrlTemplate": "https://dl.google.com/android/repository/repository2-3.xml",
+      "format": "plain",
+      "transformTemplates": [
+        "{ \"releases\": [releases[$contains(version, /path=\"build-tools;[0-9]+\\.[0-9]+\\.[0-9]+\"/)].{ \"version\": $match(version, /build-tools;([0-9.]+)\"/).groups[0] }], \"homepage\": \"https://developer.android.com/tools/releases/build-tools\" }"
+      ]
+    }
+  },
   "packageRules": [
     {
       "description": "The Homebrew actions are tracked by the custom manager above",

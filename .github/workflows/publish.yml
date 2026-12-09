@@ -31,6 +31,8 @@ env:
   PINNED_RCLONE_SHA256: 9db7ee9b725bce7cdd195b9183449a4c6fb93cad3e6578e70b87c0bc7f6062e9
   # renovate: datasource=pypi depName=fdroidserver
   PINNED_FDROIDSERVER_VERSION: 2.4.6
+  # renovate: datasource=custom.android-build-tools depName=android-build-tools
+  PINNED_ANDROID_BUILD_TOOLS_VERSION: 37.0.0
   GH_TOKEN: ${{ github.token }}
 
 jobs:
@@ -114,6 +116,10 @@ jobs:
           sudo dpkg --install "rclone-$PINNED_RCLONE_VERSION-linux-amd64.deb"
           # fdroid also needs Java and the Android SDK, which the runner has.
           pipx install "fdroidserver==$PINNED_FDROIDSERVER_VERSION"
+          # fdroid and verify.sh take apksigner from the PATH, so that a new runner image cannot change its version.
+          (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;$PINNED_ANDROID_BUILD_TOOLS_VERSION" >/dev/null
+          "$ANDROID_HOME/build-tools/$PINNED_ANDROID_BUILD_TOOLS_VERSION/apksigner" --version
+          echo "$ANDROID_HOME/build-tools/$PINNED_ANDROID_BUILD_TOOLS_VERSION" >>"$GITHUB_PATH"
 
       - name: Import signing key
         env:
