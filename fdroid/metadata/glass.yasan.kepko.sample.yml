@@ -1,0 +1,16 @@
+Name: Kepko
+Summary: Sample app of the Kepko design system
+Description: |-
+  Shows the components of Kepko, an opinionated design system for Compose Multiplatform.
+AuthorName: Yasan Glass
+AuthorWebSite: https://yasan.glass
+License: Apache-2.0
+WebSite: https://yasan-org.github.io/kepko/
+SourceCode: https://github.com/yasan-org/kepko
+IssueTracker: https://github.com/yasan-org/kepko/issues
+Changelog: https://github.com/yasan-org/kepko/releases
+Categories:
+  - Development
+
+# The SHA-256 of the certificate that signs the release APK. An APK signed with any other key is not published.
+AllowedAPKSigningKeys: 182dcca3ea9cd52ec1388404d7c8600074048735ffd5b18ae3f8ed2cfd4a5e3b

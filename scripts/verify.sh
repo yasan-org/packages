@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Checks a build from scripts/build.sh the way a client would: serves it locally, then reads it with apt, Flatpak and pacman
-# and verifies every signature against the published key.
+# and verifies every signature against the published key. The F-Droid repository is checked against the fingerprints
+# committed to this repository.
 #
 # Usage: scripts/verify.sh <output directory>
 set -euo pipefail
 
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="$(cd "${1:?usage: verify.sh <output directory>}" && pwd)"
 PORT=8089
 URL="http://127.0.0.1:$PORT"
@@ -138,6 +140,77 @@ if [[ -d "$OUT/arch" ]]; then
     '
 else
   echo "No app publishes a pacman package"
+fi
+
+echo "== fdroid"
+# The apps that apps.txt gives an Android application ID, as "<package> <application ID>".
+android_apps="$(awk '$1 !~ /^#/ && NF >= 3 { print $2, $3 }' "$ROOT/apps.txt")"
+if [[ -n "$android_apps" ]]; then
+  apksigner="$(command -v apksigner || true)"
+  if [[ -z "$apksigner" ]]; then
+    apksigner="$(find "${ANDROID_HOME:?set ANDROID_HOME, or put apksigner on the PATH}/build-tools" -name apksigner |
+      sort --version-sort | tail -n 1)"
+  fi
+  [[ -n "$apksigner" ]] || { echo "The Android SDK has no build tools, so no apksigner" >&2; exit 1; }
+  mkdir "$WORK/fdroid"
+
+  # A client starts at entry.jar, which must be signed with the key whose fingerprint the readme gives.
+  curl -fsS "$URL/fdroid/repo/entry.jar" -o "$WORK/fdroid/entry.jar"
+  # jarsigner also warns that the certificate is self-signed, as every F-Droid key is, so only its verdict is shown.
+  jarsigner -verify "$WORK/fdroid/entry.jar" >"$WORK/fdroid/jarsigner" 2>&1 || true
+  if ! grep --line-regexp "jar verified." "$WORK/fdroid/jarsigner"; then
+    echo "entry.jar has no good signature:" >&2
+    cat "$WORK/fdroid/jarsigner" >&2
+    exit 1
+  fi
+  signer="$(unzip -p "$WORK/fdroid/entry.jar" 'META-INF/*.RSA' | openssl pkcs7 -inform DER -print_certs |
+    openssl x509 -outform DER | sha256sum | cut -d' ' -f1)"
+  if [[ "$signer" != "$(tr -d '[:space:]' <"$ROOT/fdroid/fingerprint")" ]]; then
+    echo "entry.jar is signed with $signer, not with the key in fdroid/fingerprint" >&2
+    exit 1
+  fi
+
+  # entry.jar names the index, and the index names every APK.
+  unzip -p "$WORK/fdroid/entry.jar" entry.json >"$WORK/fdroid/entry.json"
+  curl -fsS "$URL/fdroid/repo$(jq --raw-output '.index.name' "$WORK/fdroid/entry.json")" -o "$WORK/fdroid/index.json"
+  sha256sum --check --strict <<<"$(jq --raw-output '.index.sha256' "$WORK/fdroid/entry.json")  $WORK/fdroid/index.json"
+
+  expected_ids="$(while read -r package app_id; do
+    if grep --quiet --line-regexp --fixed-strings "$package" <<<"$EXPECTED"; then echo "$app_id"; fi
+  done <<<"$android_apps" | sort)"
+  indexed="$(jq --raw-output '.packages | keys[]' "$WORK/fdroid/index.json" | sort)"
+  if [[ -z "$indexed" || "$indexed" != "$expected_ids" ]]; then
+    printf 'The F-Droid index does not hold exactly the expected apps.\nExpected:\n%s\nFound:\n%s\n' \
+      "$expected_ids" "$indexed" >&2
+    exit 1
+  fi
+
+  # Every APK must be the file the index describes, signed with the key that this repository pins for the app.
+  for app_id in $indexed; do
+    # One key on the line of the field, or a list of keys below it. Nothing else in the file is 64 hex digits long.
+    allowed="$(grep -v '^#' "$ROOT/fdroid/metadata/$app_id.yml" | grep -o -i -E '\b[0-9a-f]{64}\b' |
+      tr 'A-F' 'a-f' || true)"
+    [[ -n "$allowed" ]] || { echo "fdroid/metadata/$app_id.yml names no signing key" >&2; exit 1; }
+    jq --raw-output --arg id "$app_id" '.packages[$id].versions[] | "\(.file.name) \(.file.sha256)"' \
+      "$WORK/fdroid/index.json" >"$WORK/fdroid/versions"
+    [[ -s "$WORK/fdroid/versions" ]] || { echo "The F-Droid index has no version of $app_id" >&2; exit 1; }
+    while read -r name sha256; do
+      curl -fsS "$URL/fdroid/repo$name" -o "$WORK/fdroid/app.apk"
+      sha256sum --check --strict <<<"$sha256  $WORK/fdroid/app.apk"
+      "$apksigner" verify --print-certs "$WORK/fdroid/app.apk" >"$WORK/fdroid/certs"
+      signers="$(sed -n -E 's/^Signer #[0-9]+ certificate SHA-256 digest: //p' "$WORK/fdroid/certs" | tr 'A-F' 'a-f')"
+      [[ -n "$signers" ]] || { echo "apksigner names no signer of $name:" >&2; cat "$WORK/fdroid/certs" >&2; exit 1; }
+      for signer in $signers; do
+        if ! grep --quiet --line-regexp --fixed-strings "$signer" <<<"$allowed"; then
+          echo "$name is signed with $signer, which is not a key in fdroid/metadata/$app_id.yml" >&2
+          exit 1
+        fi
+        echo "$app_id: $name is signed with $signer"
+      done
+    done <"$WORK/fdroid/versions"
+  done
+else
+  echo "No app publishes an Android package"
 fi
 
 echo "== lock file"

@@ -1,6 +1,6 @@
 # Packages
 
-Packages for Yasan Glass apps: Linux on x86_64 and arm64, macOS on Apple Silicon through Homebrew, and Windows through Scoop.
+Packages for Yasan Glass apps: Linux on x86_64 and arm64, macOS on Apple Silicon through Homebrew, Windows through Scoop, and Android through F-Droid.
 
 | App | Package | Flatpak ID |
 | --- | --- | --- |
@@ -92,6 +92,16 @@ scoop bucket add yasan-glass https://github.com/yasan-org/packages
 scoop install yasan-glass/kepko-sample
 ```
 
+## Android
+
+With [F-Droid](https://f-droid.org). Only `kepko-sample` and `toolkit-sample` are available for now.
+
+Add this repository in F-Droid, then install the apps from there:
+
+```
+https://packages.yasan.glass/fdroid/repo?fingerprint=2d1d19c168a4bc753da7e04f413f54c7dac6ab4231553b25150c1548bf707264
+```
+
 ## Checksums
 
 [packages.lock](packages.lock) lists the version and SHA-256 of every file served from <https://packages.yasan.glass>.
@@ -103,3 +113,5 @@ Packages are signed with the key at <https://packages.yasan.glass/key.asc>:
 ```
 54EE FF39 232D 1189 68DE  4680 9822 BA69 844C CF8A
 ```
+
+The F-Droid repository has its own key, whose fingerprint is in the address above.

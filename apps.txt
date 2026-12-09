@@ -1,10 +1,14 @@
-# One app per line: <GitHub repository> <package name>
+# One app per line: <GitHub repository> <package name> [<Android application ID>]
 #
 # The latest release of the repository must carry these assets, for both
 # x86_64 and arm64:
 #   <package name>-linux-<arch>-<tag>.deb
 #   <package name>-linux-<arch>-<tag>.rpm
 #   <package name>-linux-<arch>-<tag>.flatpak
-yasan-org/kepko kepko-sample
-yasan-org/toolkit toolkit-sample
+#
+# An app with an Android application ID is also in the F-Droid repository.
+# Its release must carry <package name>-android-<tag>.apk as well, and
+# fdroid/metadata/<Android application ID>.yml must name the key that signs it.
+yasan-org/kepko kepko-sample glass.yasan.kepko.sample
+yasan-org/toolkit toolkit-sample glass.yasan.toolkit.sample
 yasan-org/orbit-compose-multiplatform orbit-compose-multiplatform-catalog

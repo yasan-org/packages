@@ -1,0 +1,16 @@
+Name: Toolkit
+Summary: Sample app of the Toolkit libraries
+Description: |-
+  Shows the libraries of Toolkit, a personal development toolkit for Kotlin Multiplatform.
+AuthorName: Yasan Glass
+AuthorWebSite: https://yasan.glass
+License: Apache-2.0
+WebSite: https://yasan-org.github.io/toolkit/
+SourceCode: https://github.com/yasan-org/toolkit
+IssueTracker: https://github.com/yasan-org/toolkit/issues
+Changelog: https://github.com/yasan-org/toolkit/releases
+Categories:
+  - Development
+
+# The SHA-256 of the certificate that signs the release APK. An APK signed with any other key is not published.
+AllowedAPKSigningKeys: a13bf226fd389bdb1b44e22a3f791c5bbf75746b66e5228bc6946b25c3e625f2

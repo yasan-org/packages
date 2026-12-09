@@ -29,6 +29,8 @@ env:
   # renovate: datasource=github-release-attachments depName=rclone/rclone
   PINNED_RCLONE_VERSION: v1.76.0
   PINNED_RCLONE_SHA256: 9db7ee9b725bce7cdd195b9183449a4c6fb93cad3e6578e70b87c0bc7f6062e9
+  # renovate: datasource=pypi depName=fdroidserver
+  PINNED_FDROIDSERVER_VERSION: 2.4.6
   GH_TOKEN: ${{ github.token }}
 
 jobs:
@@ -110,6 +112,8 @@ jobs:
           curl -fsSLO "https://github.com/rclone/rclone/releases/download/$PINNED_RCLONE_VERSION/rclone-$PINNED_RCLONE_VERSION-linux-amd64.deb"
           sha256sum --check <<<"$PINNED_RCLONE_SHA256  rclone-$PINNED_RCLONE_VERSION-linux-amd64.deb"
           sudo dpkg --install "rclone-$PINNED_RCLONE_VERSION-linux-amd64.deb"
+          # The runner already has what else F-Droid needs: Java, and the Android SDK that ANDROID_HOME names.
+          pipx install "fdroidserver==$PINNED_FDROIDSERVER_VERSION"
 
       - name: Import signing key
         env:
@@ -119,7 +123,17 @@ jobs:
           fingerprint="$(gpg --batch --list-secret-keys --with-colons | awk -F: '$1 == "fpr" { print $10; exit }')"
           echo "GPG_KEY_ID=$fingerprint" >>"$GITHUB_ENV"
 
+      # The F-Droid index is signed with its own key, since Android has no use for a GPG key.
+      - name: Import F-Droid key
+        env:
+          FDROID_KEYSTORE_BASE64: ${{ secrets.FDROID_KEYSTORE }}
+        run: |
+          base64 --decode <<<"$FDROID_KEYSTORE_BASE64" >"$RUNNER_TEMP/fdroid.p12"
+          echo "FDROID_KEYSTORE=$RUNNER_TEMP/fdroid.p12" >>"$GITHUB_ENV"
+
       - name: Build
+        env:
+          FDROID_KEYSTORE_PASSWORD: ${{ secrets.FDROID_KEYSTORE_PASSWORD }}
         run: scripts/build.sh public
 
       - name: Verify
@@ -143,6 +157,8 @@ jobs:
             --exclude "/rpm/repodata/**" \
             --exclude "/flatpak/repo/summary*" \
             --exclude "/arch/*/yasan-glass.*" \
+            --exclude "/fdroid/repo/entry.*" \
+            --exclude "/fdroid/repo/index*" \
             --exclude "/versions.txt"
           rclone sync public "r2:$R2_BUCKET" --checksum --exclude "/versions.txt"
           rclone copyto public/versions.txt "r2:$R2_BUCKET/versions.txt"
@@ -151,7 +167,7 @@ jobs:
       - name: Check the published repositories
         run: |
           files=(versions.txt packages.lock key.asc apt/dists/stable/InRelease rpm/repodata/repomd.xml flatpak/repo/summary)
-          for file in public/arch/*/yasan-glass.db; do
+          for file in public/arch/*/yasan-glass.db public/fdroid/repo/entry.jar; do
             [[ -f "$file" ]] && files+=("${file#public/}")
           done
           for file in "${files[@]}"; do

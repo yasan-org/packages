@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Builds the signed apt, rpm, Flatpak and pacman repositories from the latest release of every app in apps.txt.
+# Builds the signed apt, rpm, Flatpak, pacman and F-Droid repositories from the latest release of every app in apps.txt.
 #
-# Usage: GPG_KEY_ID=<fingerprint> scripts/build.sh <output directory>
+# Usage: GPG_KEY_ID=<fingerprint> FDROID_KEYSTORE=<PKCS #12 file> FDROID_KEYSTORE_PASSWORD=<password> \
+#   scripts/build.sh <output directory>
 #
 # Needs: gh, gpg (with the secret key imported), dpkg-deb, apt-ftparchive, rpm, rpmsign, createrepo_c, flatpak, ostree,
-# bsdtar and docker.
+# bsdtar, docker, fdroid, keytool and the build tools of the Android SDK (found through ANDROID_HOME).
 set -euo pipefail
 
 OUT="${1:?usage: build.sh <output directory>}"
@@ -49,7 +50,8 @@ while read -r repo package tag <&3; do
     --pattern "$package-linux-*-$tag.deb" \
     --pattern "$package-linux-*-$tag.rpm" \
     --pattern "$package-linux-*-$tag.flatpak" \
-    --pattern "$package-linux-*-$tag.pkg.tar.zst"
+    --pattern "$package-linux-*-$tag.pkg.tar.zst" \
+    --pattern "$package-android-$tag.apk"
 done 3<"$OUT/versions.txt"
 
 shopt -s nullglob
@@ -268,6 +270,90 @@ if [[ "${#pacman_packages[@]}" != 0 ]]; then
     sign --detach-sign --output "$PACMAN/$arch/$NAME.db.sig" "$PACMAN/$arch/$NAME.db"
     sign --detach-sign --output "$PACMAN/$arch/$NAME.files.sig" "$PACMAN/$arch/$NAME.files"
   done
+fi
+
+# --- F-Droid --------------------------------------------------------------------------------------------------------
+
+# The apps that apps.txt gives an Android application ID, as "<package> <application ID>".
+android_apps="$(awk '$1 !~ /^#/ && NF >= 3 { print $2, $3 }' "$ROOT/apps.txt")"
+
+if [[ -n "$android_apps" ]]; then
+  FDROID="$OUT/fdroid"
+  mkdir -p "$FDROID" "$WORK/fdroid/repo"
+
+  # Users trust the fingerprint committed to this repository, so refuse to sign the index with any other key.
+  keystore="${FDROID_KEYSTORE:?set FDROID_KEYSTORE to the keystore that signs the F-Droid index}"
+  : "${FDROID_KEYSTORE_PASSWORD:?set FDROID_KEYSTORE_PASSWORD to the password of the F-Droid keystore}"
+  if [[ ! -f "$ROOT/fdroid/fingerprint" ]]; then
+    echo "fdroid/fingerprint is missing: it holds the SHA-256 of the certificate that signs the F-Droid index" >&2
+    exit 1
+  fi
+  committed="$(tr -d '[:space:]' <"$ROOT/fdroid/fingerprint")"
+  # keytool writes the certificate itself, and the fingerprint is the SHA-256 of that. It reports errors on stdout.
+  if ! keytool -exportcert -keystore "$keystore" -storepass:env FDROID_KEYSTORE_PASSWORD -alias "$NAME" \
+    -file "$WORK/fdroid/certificate" >&2; then
+    echo "Could not read the certificate of $NAME from the F-Droid keystore" >&2
+    exit 1
+  fi
+  fingerprint="$(sha256sum "$WORK/fdroid/certificate" | cut -d' ' -f1)"
+  if [[ "$fingerprint" != "$committed" ]]; then
+    echo "F-Droid key $fingerprint is not the key in fdroid/fingerprint" >&2
+    exit 1
+  fi
+
+  # F-Droid shows the modification time of an APK as the day the app was last updated, so give each APK the time
+  # of its release, not of this build. The APK itself is published as released, with the signature of its developer.
+  # Only the apps that apps.txt gives an Android application ID are published, whatever else a release carries.
+  while read -r repo package tag <&3; do
+    apk="$WORK/downloads/$package/$package-android-$tag.apk"
+    grep --quiet "^$package " <<<"$android_apps" || continue
+    [[ -f "$apk" ]] || continue
+    touch -d "$(gh release view "$tag" --repo "$repo" --json publishedAt --jq '.publishedAt')" "$apk"
+    mv "$apk" "$WORK/fdroid/repo/"
+  done 3<"$OUT/versions.txt"
+
+  cp -R "$ROOT/fdroid/metadata" "$WORK/fdroid/metadata"
+  cat >"$WORK/fdroid/config.yml" <<EOF
+repo_url: $BASE_URL/fdroid/repo
+repo_name: $TITLE
+repo_description: Apps by $TITLE, as published in the releases of each app.
+archive_older: 0
+keystore: $keystore
+repo_keyalias: $NAME
+keystorepass: {env: FDROID_KEYSTORE_PASSWORD}
+keypass: {env: FDROID_KEYSTORE_PASSWORD}
+EOF
+  # It holds no password, but fdroid warns about any configuration that others can read.
+  chmod 600 "$WORK/fdroid/config.yml"
+  (cd "$WORK/fdroid" && fdroid update --use-date-from-apk)
+  # A record of the run that made the index, which no client reads.
+  rm -rf "$WORK/fdroid/repo/status"
+  mv "$WORK/fdroid/repo" "$FDROID/repo"
+
+  # fdroid leaves out an APK that has no metadata file, or that is not signed with the key its metadata file names,
+  # and does not fail. So the index must hold exactly one version of every app that apps.txt names, and nothing else.
+  while read -r package app_id; do
+    files="$(jq --raw-output --arg id "$app_id" '.packages[$id].versions // {} | .[].file.name' \
+      "$FDROID/repo/index-v2.json")"
+    if [[ -z "$files" || "$files" == *$'\n'* ]]; then
+      echo "The F-Droid index does not hold exactly one version of $app_id ($package):" >&2
+      echo "its APK must name that application ID and be signed with the key in fdroid/metadata/$app_id.yml" >&2
+      exit 1
+    fi
+    record "$package" fdroid all "$FDROID/repo$files"
+  done <<<"$android_apps"
+  indexed="$(jq --raw-output '.packages | length' "$FDROID/repo/index-v2.json")"
+  if [[ "$indexed" != "$(wc -l <<<"$android_apps" | tr -d ' ')" ]]; then
+    echo "The F-Droid index holds $indexed apps, but apps.txt names these:" >&2
+    echo "$android_apps" >&2
+    exit 1
+  fi
+  # An APK that the index does not name would be served without any of these checks.
+  served="$(find "$FDROID/repo" -maxdepth 1 -name '*.apk' | wc -l | tr -d ' ')"
+  if [[ "$served" != "$indexed" ]]; then
+    echo "The F-Droid repository holds $served APKs, but its index names $indexed" >&2
+    exit 1
+  fi
 fi
 
 # --- Lock file ------------------------------------------------------------------------------------------------------
