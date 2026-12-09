@@ -116,7 +116,7 @@ jobs:
           sudo dpkg --install "rclone-$PINNED_RCLONE_VERSION-linux-amd64.deb"
           # fdroid also needs Java and the Android SDK, which the runner has.
           pipx install "fdroidserver==$PINNED_FDROIDSERVER_VERSION"
-          # fdroid and verify.sh take apksigner from the PATH, so that a new runner image cannot change its version.
+          # On the PATH, so that a new runner image cannot change the version of apksigner.
           (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;$PINNED_ANDROID_BUILD_TOOLS_VERSION" >/dev/null
           "$ANDROID_HOME/build-tools/$PINNED_ANDROID_BUILD_TOOLS_VERSION/apksigner" --version
           echo "$ANDROID_HOME/build-tools/$PINNED_ANDROID_BUILD_TOOLS_VERSION" >>"$GITHUB_PATH"
@@ -165,8 +165,11 @@ jobs:
             --exclude "/arch/*/yasan-glass.*" \
             --exclude "/fdroid/repo/entry.*" \
             --exclude "/fdroid/repo/index*" \
+            --exclude "/fdroid/repo/icons/**" \
             --exclude "/versions.txt"
-          rclone sync public "r2:$R2_BUCKET" --checksum --exclude "/versions.txt"
+          # Cloudflare would cache the .jar and .png indexes for four hours.
+          rclone sync public "r2:$R2_BUCKET" --checksum --exclude "/versions.txt" \
+            --header-upload "Cache-Control: no-cache"
           rclone copyto public/versions.txt "r2:$R2_BUCKET/versions.txt"
 
       # What the domain serves must be what was just built.
