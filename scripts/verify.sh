@@ -198,7 +198,10 @@ if [[ -n "$android_apps" ]]; then
       curl -fsS "$URL/fdroid/repo$name" -o "$WORK/fdroid/app.apk"
       sha256sum --check --strict <<<"$sha256  $WORK/fdroid/app.apk"
       "$apksigner" verify --print-certs "$WORK/fdroid/app.apk" >"$WORK/fdroid/certs"
-      signers="$(sed -n -E 's/^Signer #[0-9]+ certificate SHA-256 digest: //p' "$WORK/fdroid/certs" | tr 'A-F' 'a-f')"
+      # Older build tools write "Signer #1 certificate SHA-256 digest", newer ones "V3.0 Signer: certificate SHA-256
+      # digest". A source stamp is not a signer of the APK.
+      signers="$(grep -v '^Source Stamp' "$WORK/fdroid/certs" |
+        sed -n -E 's/^.*Signer.* certificate SHA-256 digest: ([0-9A-Fa-f]{64})$/\1/p' | tr 'A-F' 'a-f' | sort -u)"
       [[ -n "$signers" ]] || { echo "apksigner names no signer of $name:" >&2; cat "$WORK/fdroid/certs" >&2; exit 1; }
       for signer in $signers; do
         if ! grep --quiet --line-regexp --fixed-strings "$signer" <<<"$allowed"; then
