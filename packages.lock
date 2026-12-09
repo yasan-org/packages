@@ -66,6 +66,12 @@
           "sha256": "e240944ca34dd9b790bf026c010318c80e84a7dbc9ca76a9dd8762cb82b1a56e"
         }
       },
+      "fdroid": {
+        "all": {
+          "file": "fdroid/repo/toolkit-sample-android-1.7.26.apk",
+          "sha256": "abc6fa6eacfe83337d67539d993b415d5ad8e2837caf5ab206f558d8cf07376b"
+        }
+      },
       "flatpak": {
         "aarch64": {
           "ref": "app/glass.yasan.toolkit.sample/aarch64/master",
