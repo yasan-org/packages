@@ -14,6 +14,12 @@
           "sha256": "9254bce4cb4ca834049035320f174d92a91d129d4bf38ce6154b9ad8678415c2"
         }
       },
+      "fdroid": {
+        "all": {
+          "file": "fdroid/repo/kepko-sample-android-1.8.8.apk",
+          "sha256": "ed4f820daad6555860dffdd5209ff8b7bd61c95060ace3487be66bbc749baa22"
+        }
+      },
       "flatpak": {
         "aarch64": {
           "ref": "app/glass.yasan.kepko.sample/aarch64/master",
