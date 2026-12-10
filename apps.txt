@@ -7,7 +7,7 @@
 #   <package name>-linux-<arch>-<tag>.flatpak
 #
 # An app with an Android application ID is also in the F-Droid repository:
-#   its release must carry <package name>-android-<tag>.apk
+#   its release must carry <package name>-android-<tag>-<version code>.apk, or <package name>-android-<tag>.apk
 #   fdroid/metadata/<ID>.yml names the key that signs the APK
 #   fdroid/metadata/<ID>/en-US/icon.png is its icon
 yasan-org/kepko kepko-sample glass.yasan.kepko.sample

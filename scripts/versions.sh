@@ -23,7 +23,9 @@ while read -r repo package android _ <&3 || [[ -n "$repo" ]]; do
       done
     done
     if [[ -n "$android" ]]; then
-      grep --quiet --line-regexp --fixed-strings "$package-android-$tag.apk" <<<"$assets" || complete=0
+      # Newer releases put the version code after the tag.
+      grep --quiet --line-regexp --extended-regexp "$package-android-${tag//./\\.}(-[0-9]+)?\\.apk" <<<"$assets" ||
+        complete=0
     fi
     if [[ "$complete" == 1 ]]; then
       found="$tag"

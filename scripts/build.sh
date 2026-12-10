@@ -51,7 +51,8 @@ while read -r repo package tag <&3; do
     --pattern "$package-linux-*-$tag.rpm" \
     --pattern "$package-linux-*-$tag.flatpak" \
     --pattern "$package-linux-*-$tag.pkg.tar.zst" \
-    --pattern "$package-android-$tag.apk"
+    --pattern "$package-android-$tag.apk" \
+    --pattern "$package-android-$tag-[0-9]*.apk"
 done 3<"$OUT/versions.txt"
 
 shopt -s nullglob
@@ -303,11 +304,13 @@ if [[ -n "$android_apps" ]]; then
 
   # F-Droid dates an app by the modification time of its APK, so set it to the time of the release.
   while read -r repo package tag <&3; do
-    apk="$WORK/downloads/$package/$package-android-$tag.apk"
     grep --quiet "^$package " <<<"$android_apps" || continue
-    [[ -f "$apk" ]] || continue
-    touch -d "$(gh release view "$tag" --repo "$repo" --json publishedAt --jq '.publishedAt')" "$apk"
-    mv "$apk" "$WORK/fdroid/repo/"
+    # The name ends at the tag, or at the version code after it.
+    for apk in "$WORK/downloads/$package/$package-android-$tag"{,-[0-9]*}.apk; do
+      [[ -f "$apk" ]] || continue
+      touch -d "$(gh release view "$tag" --repo "$repo" --json publishedAt --jq '.publishedAt')" "$apk"
+      mv "$apk" "$WORK/fdroid/repo/"
+    done
   done 3<"$OUT/versions.txt"
 
   # fdroid cannot read the XML icons of the APKs, so the icons come from the metadata folders.
