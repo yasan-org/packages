@@ -1,10 +1,10 @@
 cask "toolkit-sample" do
   arch arm: "arm64", intel: "x86_64"
 
-  version "1.7.26"
-  sha256 arm:          "7b73b9b9058beb41a45e20342f3db0eabc4aea74a24c31d8e14fa069806729a5",
-         arm64_linux:  "92e13172256d8af458cb0f213a30086e24a7e1712b7a45039db1c31359e3691d",
-         x86_64_linux: "2392c75c25e6511a40c3f32316ec89f3af509cf51c1ae1a7e6cf25629c919761"
+  version "1.7.27"
+  sha256 arm:          "23436320374dfb4f93edcfd4ad15eeefd2ce9c71adacd6f45259edb9eb9ebd6c",
+         arm64_linux:  "1d6dea17647ef85c1ef8c68625e4a68b9c3d375830ad1ada0894c31d37bc84b6",
+         x86_64_linux: "ae3af8fc1df224ef15247af78062344cc12c1fa85459de8a394d008b98ff1bf8"
 
   on_macos do
     url "https://github.com/yasan-org/toolkit/releases/download/#{version}/toolkit-sample-macos-#{version}.dmg"
