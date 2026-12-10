@@ -346,41 +346,18 @@ jobs:
             git push origin HEAD:main
           fi
 
-  # Fails the run when the release of an event could not be used, and opens an issue for a failure that nobody would
-  # hear of: GitHub only mails the person who started a run, and no person starts the schedule or an app's event.
+  # Fails the run when the release of an event could not be used. It runs last, so that the other apps are published.
   report:
     name: Report
     needs: [releases, repositories, casks, scoop, commit]
-    if: always()
+    if: always() && needs.releases.outputs.missing == 'true'
     runs-on: ubuntu-latest
-    permissions:
-      issues: write
+    permissions: {}
     env:
-      FAILED: ${{ contains(needs.*.result, 'failure') }}
-      MISSING: ${{ needs.releases.outputs.missing }}
       DISPATCHED_REPOSITORY: ${{ github.event.client_payload.repository }}
       DISPATCHED_TAG: ${{ github.event.client_payload.tag }}
-      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - name: Report
         run: |
-          if [[ "$MISSING" == "true" ]]; then
-            problem="$DISPATCHED_REPOSITORY sent release $DISPATCHED_TAG, but it does not have every package that apps.txt asks for, so the previous release stays published."
-          elif [[ "$FAILED" == "true" ]]; then
-            problem="A job of the Publish workflow failed."
-          else
-            exit 0
-          fi
-          echo "::error::$problem"
-          if [[ "$GITHUB_EVENT_NAME" == "repository_dispatch" || "$GITHUB_EVENT_NAME" == "schedule" ]]; then
-            # One open issue at a time: later failures are comments on it.
-            number="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 200 --json number,title \
-              --jq 'map(select(.title == "The Publish workflow failed")) | .[0].number // empty')"
-            if [[ -n "$number" ]]; then
-              gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body "$problem"$'\n\n'"$RUN_URL"
-            else
-              gh issue create --repo "$GITHUB_REPOSITORY" --title "The Publish workflow failed" \
-                --body "$problem"$'\n\n'"$RUN_URL"
-            fi
-          fi
+          echo "::error::$DISPATCHED_REPOSITORY sent release $DISPATCHED_TAG, but it does not have every package that apps.txt asks for, so the previous release stays published"
           exit 1
