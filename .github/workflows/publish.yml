@@ -3,7 +3,7 @@ name: Publish
 on:
   push:
     branches: [main]
-    paths-ignore: ["**.md", "Casks/**", "scripts/check-casks.sh", ".github/workflows/homebrew.yml", "bucket/**", "scripts/check-scoop.ps1", ".github/workflows/scoop.yml", ".github/workflows/lint.yml", "renovate.json"]
+    paths-ignore: ["packages.lock", "**.md", "Casks/**", "scripts/check-casks.sh", ".github/workflows/homebrew.yml", "bucket/**", "scripts/check-scoop.ps1", ".github/workflows/scoop.yml", ".github/workflows/lint.yml", "renovate.json"]
   schedule:
     - cron: "47 4 * * *"
   workflow_dispatch:
@@ -290,8 +290,6 @@ jobs:
     needs: [releases, repositories, casks, scoop]
     if: always() && needs.releases.result == 'success'
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     env:
       REPOSITORIES_RESULT: ${{ needs.repositories.result }}
       CASKS_RESULT: ${{ needs.casks.result }}
@@ -299,9 +297,10 @@ jobs:
       CASKS: ${{ needs.releases.outputs.casks }}
       SCOOP: ${{ needs.releases.outputs.scoop }}
     steps:
-      # This job pushes with the token that the checkout stores, and it uploads no artifact that could carry it.
-      - name: Checkout # zizmor: ignore[artipacked]
+      - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Fetch the casks
         if: needs.casks.result == 'success'
@@ -324,7 +323,17 @@ jobs:
           curl -fsS "$BASE_URL/versions.txt" | tee incoming/versions.txt
           curl -fsS --output incoming/packages.lock "$BASE_URL/packages.lock"
 
+      - name: Create the bot token
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.BOT_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
+          permission-contents: write
+
       - name: Commit
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
         run: |
           failed() { [[ "$1" == "failure" || "$1" == "cancelled" ]]; }
           if failed "$REPOSITORIES_RESULT"; then
@@ -338,12 +347,12 @@ jobs:
           if failed "$SCOOP_RESULT"; then
             for update in $SCOOP; do skip+=("${update%%=*}"); done
           fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "yasan-glass-bot[bot]"
+          git config user.email "346567311+yasan-glass-bot[bot]@users.noreply.github.com"
           before="$(git rev-parse HEAD)"
           SKIP="${skip[*]}" scripts/commit-updates.sh incoming
           if [[ "$(git rev-parse HEAD)" != "$before" ]]; then
-            git push origin HEAD:main
+            git -c http.https://github.com/.extraheader= -c credential.helper= -c 'credential.helper=!gh auth git-credential' push "https://github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/main"
           fi
 
   # Fails the run when the release of an event could not be used. It runs last, so that the other apps are published.
