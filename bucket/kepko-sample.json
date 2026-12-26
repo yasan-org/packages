@@ -1,12 +1,12 @@
 {
-    "version": "1.9.0",
+    "version": "1.9.1",
     "description": "Explore the Kepko design system for Compose Multiplatform",
     "homepage": "https://github.com/yasan-org/kepko",
     "license": "Apache-2.0",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/yasan-org/kepko/releases/download/1.9.0/kepko-sample-windows-1.9.0.zip",
-            "hash": "6c1be73f5074879e4a668da5bb3ff607273e4487408807c71db89c306532bf39"
+            "url": "https://github.com/yasan-org/kepko/releases/download/1.9.1/kepko-sample-windows-1.9.1.zip",
+            "hash": "6ee5ce3d36f5883c925202a214e4591ebdb3d4c8fc2331193acbd7e17e7c7ccc"
         }
     },
     "extract_dir": "Kepko",

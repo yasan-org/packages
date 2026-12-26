@@ -2,54 +2,54 @@
   "note": "What https://packages.yasan.glass serves. Written by the Publish workflow as a record: no package manager reads this file.",
   "packages": {
     "kepko-sample": {
-      "version": "1.9.0",
-      "release": "https://github.com/yasan-org/kepko/releases/tag/1.9.0",
+      "version": "1.9.1",
+      "release": "https://github.com/yasan-org/kepko/releases/tag/1.9.1",
       "apt": {
         "amd64": {
-          "file": "apt/pool/main/k/kepko-sample/kepko-sample_1.9.0_amd64.deb",
-          "sha256": "a45c0c8be00d3bb574388f25d6913f334a1ed6fd8bd5f6ce155dd7dae1a9d1ef"
+          "file": "apt/pool/main/k/kepko-sample/kepko-sample_1.9.1_amd64.deb",
+          "sha256": "3475d55187765a2a06da9c15dee2f1933c9ccebff3436baa8cce7df585be03be"
         },
         "arm64": {
-          "file": "apt/pool/main/k/kepko-sample/kepko-sample_1.9.0_arm64.deb",
-          "sha256": "82e453d6b4bbfbecc3d01bc97c520f2646faeb6c1417f205dbd2f1328d8139e6"
+          "file": "apt/pool/main/k/kepko-sample/kepko-sample_1.9.1_arm64.deb",
+          "sha256": "04e04311df268dbf1d7cab5bb12fc3a947ceeeedb92612ce67735e8a514ca68e"
         }
       },
       "fdroid": {
         "all": {
-          "file": "fdroid/repo/kepko-sample-android-1.9.0-3.apk",
-          "sha256": "a93a2976570f7dcf76586cd5b496c0f7cd086540177f86529199709901ed5c8d"
+          "file": "fdroid/repo/kepko-sample-android-1.9.1-4.apk",
+          "sha256": "dc208f1a71d203c579986eda5702afa5cb8aac4f231b57b9046351f255d096d6"
         }
       },
       "flatpak": {
         "aarch64": {
           "ref": "app/glass.yasan.kepko.sample/aarch64/master",
-          "commit": "f58da13533d4444d3ccef3097d71f70a11f8f10f524e4accb3ee160eeae35290"
+          "commit": "bde56670ed94c5a7e33b9e8336530bcc8b7fd4c31b49d2d07dec3aff8f3a8718"
         },
         "x86_64": {
           "ref": "app/glass.yasan.kepko.sample/x86_64/master",
-          "commit": "fdc43481041f0fcb3b3beb4793a6759320b2d4612d39e528ee0e506ea4afab34"
+          "commit": "0b3db2e04de050b6dfac2180c50825b8e7dcccfac608f9a9ef7e7a16c32e8dd6"
         }
       },
       "pacman": {
         "aarch64": {
-          "file": "arch/aarch64/kepko-sample-1.9.0-1-aarch64.pkg.tar.zst",
-          "sha256": "5627566c188f6d855bdf0fff6705c82f98233c8b5832491b82bedd50aa6fa18e"
+          "file": "arch/aarch64/kepko-sample-1.9.1-1-aarch64.pkg.tar.zst",
+          "sha256": "84fd7a8236bd2773bdc468863876392e99b0ce6eb9f4a99e2b870feda7a97a86"
         },
         "x86_64": {
-          "file": "arch/x86_64/kepko-sample-1.9.0-1-x86_64.pkg.tar.zst",
-          "sha256": "cf91e8067fb762afd8fe55376eb35fdb091b336af9cc02fdc7508c325c4c6e87"
+          "file": "arch/x86_64/kepko-sample-1.9.1-1-x86_64.pkg.tar.zst",
+          "sha256": "3187e15c9dcf57d9aa9b92e95b83c9d369d2ca4054a30c5669310dfd8efa5d70"
         }
       },
       "rpm": {
         "aarch64": {
-          "file": "rpm/packages/kepko-sample-1.9.0-1.aarch64.rpm",
-          "sha256": "5edc80d38d80aabac455c43796bc1441284a4d34241499d4f91593b3a0001710",
-          "unsigned_sha256": "b8866adcc6cd3e2c43930ca7e300fa069dc1ca9d7731811dba80ee2cc99555b5"
+          "file": "rpm/packages/kepko-sample-1.9.1-1.aarch64.rpm",
+          "sha256": "6c83c4440822b5f5956daa3e2e31ce50791cebf086d28094390206f8ea1d7653",
+          "unsigned_sha256": "5d72943d087f519b86fed62e796fdf4af53d91d15c760076641c7dacbe1d9512"
         },
         "x86_64": {
-          "file": "rpm/packages/kepko-sample-1.9.0-1.x86_64.rpm",
-          "sha256": "69cba30e17e53d55c0430e078ba8169be15c08220bde4d3750c9b3e436104dfe",
-          "unsigned_sha256": "3a821b2f2e8facb19e9729160bdfd8828391a68ce212f8c3a9c2c9f586745acc"
+          "file": "rpm/packages/kepko-sample-1.9.1-1.x86_64.rpm",
+          "sha256": "a634e6995253797ff65b1c373b8e12bd7a55aab7e7eab1df92cfb1133bdb5699",
+          "unsigned_sha256": "b24a2d705d30c44c02e6e21170ffa209588c29c3c08fc18ca7cf6b23a90eb481"
         }
       }
     },
