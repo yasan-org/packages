@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/yasan-org/packages/main/assets/banner.png" alt="Banner"/>
+</p>
+
 # Packages
 
 Packages for Yasan Glass apps: Linux on x86_64 and arm64, macOS on Apple Silicon through Homebrew, Windows through Scoop, and Android through F-Droid.
