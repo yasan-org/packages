@@ -54,54 +54,54 @@
       }
     },
     "toolkit-sample": {
-      "version": "1.7.27",
-      "release": "https://github.com/yasan-org/toolkit/releases/tag/1.7.27",
+      "version": "2.0.0",
+      "release": "https://github.com/yasan-org/toolkit/releases/tag/2.0.0",
       "apt": {
         "amd64": {
-          "file": "apt/pool/main/t/toolkit-sample/toolkit-sample_1.7.27_amd64.deb",
-          "sha256": "ec51dda7725298800e9d97ea6795ae6570e68f7fde0ffa4c97c9b7a4bfe77f85"
+          "file": "apt/pool/main/t/toolkit-sample/toolkit-sample_2.0.0_amd64.deb",
+          "sha256": "d7f9d74838897320c9f7250d73cc8273ae5f439c53f9d219a502599a3e8b71a4"
         },
         "arm64": {
-          "file": "apt/pool/main/t/toolkit-sample/toolkit-sample_1.7.27_arm64.deb",
-          "sha256": "0d7e5f3ac6ce0b6824902ac7fd354f152163e39ba4c92cadc974362b05abbaee"
+          "file": "apt/pool/main/t/toolkit-sample/toolkit-sample_2.0.0_arm64.deb",
+          "sha256": "ee91b687c75f661ffc1715007f68de3c1ae87c971b718c8af35e8a4fe8b6e721"
         }
       },
       "fdroid": {
         "all": {
-          "file": "fdroid/repo/toolkit-sample-android-1.7.27-2.apk",
-          "sha256": "e7609e4bf23d9c0c43de1f2a126f80ee4ac7fb5a2e8c0d7409da3fec17c06234"
+          "file": "fdroid/repo/toolkit-sample-android-2.0.0-3.apk",
+          "sha256": "653b8d4062b6b2dcff7533b765dd53696414db060ca16642d8ac167076a61264"
         }
       },
       "flatpak": {
         "aarch64": {
           "ref": "app/glass.yasan.toolkit.sample/aarch64/master",
-          "commit": "51d660f50bc8b38f8c32f17ecef6ba97a9d7488ad03750833b026478de63854b"
+          "commit": "39a891a9270c17d6c840b192d860c98f4c3050ddd7249d0f60b58c939aeeb96d"
         },
         "x86_64": {
           "ref": "app/glass.yasan.toolkit.sample/x86_64/master",
-          "commit": "1a82b2b100d984bb0fadcc9d71100fdab7e98d162ecf3481cfea2eb33f34e186"
+          "commit": "5381983262904aa15111031d71ded5f97bb47d667cf80d0e21d004fd661430c5"
         }
       },
       "pacman": {
         "aarch64": {
-          "file": "arch/aarch64/toolkit-sample-1.7.27-1-aarch64.pkg.tar.zst",
-          "sha256": "28a608ace711fe9954eea8c4568db93816d8506094a3d1a6d20446fe6e31ef78"
+          "file": "arch/aarch64/toolkit-sample-2.0.0-1-aarch64.pkg.tar.zst",
+          "sha256": "c6e46448061a81384b5a85441cfac5c4df18321b2e9ee6d782d6adceeeb40788"
         },
         "x86_64": {
-          "file": "arch/x86_64/toolkit-sample-1.7.27-1-x86_64.pkg.tar.zst",
-          "sha256": "a10f24850810abe99506488539eb4a10f3918bcfc713fa6a8ca7c461d6a2fe74"
+          "file": "arch/x86_64/toolkit-sample-2.0.0-1-x86_64.pkg.tar.zst",
+          "sha256": "8bd4980ca23ef6efc1b3630b04e603422273b994a9f29f250ea498cb44c94e96"
         }
       },
       "rpm": {
         "aarch64": {
-          "file": "rpm/packages/toolkit-sample-1.7.27-1.aarch64.rpm",
-          "sha256": "41b288ad669fc7ac4a4e89c647e7857adbe0c821ccca0c9022f8c8743e72efbd",
-          "unsigned_sha256": "9ae39599fd59094d3b0e70945e2c2a2678675a4a5be1acdce42889f3ce820100"
+          "file": "rpm/packages/toolkit-sample-2.0.0-1.aarch64.rpm",
+          "sha256": "e5ed2780306837428ef5e91b30a2d7b2b76c17e50e4075a44f15b32ec01e0af4",
+          "unsigned_sha256": "24f14a97432bd345522a0302a87e22e7bf8acba07d60a3775ee9e1255a8c365f"
         },
         "x86_64": {
-          "file": "rpm/packages/toolkit-sample-1.7.27-1.x86_64.rpm",
-          "sha256": "badf8448bf4da105d4698c2fd17fcb283b9cace47fd4e49a146d819996f14c27",
-          "unsigned_sha256": "cec596bf01808f6e6145aad7768608c7cf6d1e3b0bc7005380ae63badeb32347"
+          "file": "rpm/packages/toolkit-sample-2.0.0-1.x86_64.rpm",
+          "sha256": "8f5315656c8ff752299564531c8b39135ae42c567390f88dbf356082668ecb1d",
+          "unsigned_sha256": "e50876a7641ccf738ff83c2894f6743379d2d1ea9feb21be0a92b183ca36703e"
         }
       }
     },
